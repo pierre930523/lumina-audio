@@ -29,6 +29,7 @@ pub enum LyricsSource {
     SidecarTtml,
     EmbeddedUnsynced,
     SidecarTxt,
+    OnlineLrclib,
     None,
 }
 
@@ -89,6 +90,16 @@ pub struct LyricsTarget {
     pub track_id: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub file_path: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub title: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub artist: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub album: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub duration_ms: Option<u64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub allow_online: Option<bool>,
 }
 
 pub struct LyricsManager;

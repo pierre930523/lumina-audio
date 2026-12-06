@@ -251,6 +251,7 @@ abstract class AudioService
     String trackId, {
     String? path,
   });
+  void setOnlineLyricsEnabled(bool enabled) {}
 
   // Albums, Canonical Versions & Credits Graph (R1 / M8 / Step 2 Grouping)
   Future<List<CanonicalAlbumSummary>> getAlbums({

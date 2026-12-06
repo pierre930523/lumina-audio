@@ -40,8 +40,8 @@ pub use self::ignore::{
     classify_unsupported_container, is_playlist_sidecar, should_ignore_name, should_ignore_path,
 };
 pub use self::lyrics::{
-    LyricLine, LyricWord, LyricsFormat, LyricsKind, LyricsManager, LyricsResult, LyricsSource,
-    LyricsTarget,
+    DEFAULT_LRCLIB_BASE_URL, LRCLIB_USER_AGENT, LyricLine, LyricWord, LyricsFormat, LyricsKind,
+    LyricsManager, LyricsResult, LyricsSource, LyricsTarget, ONLINE_LYRICS_PREF_KEY,
 };
 pub use self::mapper::{
     AlbumKey, AlbumMapper, AlbumSyncMetadata, VersionSyncMetadata, compute_album_key,

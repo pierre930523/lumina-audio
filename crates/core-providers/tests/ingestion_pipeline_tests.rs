@@ -435,6 +435,7 @@ async fn test_multi_disc_collapse_disco_negative_toc_ttml_m3u_and_multi_artist()
         &LyricsTarget {
             track_id: None,
             file_path: Some(d1_track.to_string_lossy().to_string()),
+            ..Default::default()
         },
         None,
     )

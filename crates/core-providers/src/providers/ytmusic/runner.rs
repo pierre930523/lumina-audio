@@ -1,10 +1,11 @@
+use std::path::PathBuf;
+
 use async_trait::async_trait;
-use core_types::AudioCodec;
 use tokio_util::sync::CancellationToken;
 
-use super::models::{SelectedYtAudio, YtDlpInfoJson};
+use super::models::YtMusicConfig;
 use crate::error::ProviderError;
-use crate::process_guard::{ProcessGuard, ProcessOutput, ProcessSpec};
+use crate::process_guard::{BinaryKind, BinaryLocator, ProcessGuard, ProcessOutput, ProcessSpec};
 
 /// Subprocess execution abstraction whose default implementation delegates directly to
 /// [`ProcessGuard::run_capture`].
@@ -30,6 +31,112 @@ impl YtDlpCommandRunner for GuardedProcessRunner {
     ) -> Result<ProcessOutput, ProviderError> {
         ProcessGuard::run_capture(spec, cancel).await
     }
+}
+
+/// Resolved `yt-dlp` execution strategy: slim `python-embed` + zipapp preferred, standalone exe fallback.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum ResolvedYtDlpRuntime {
+    SlimZipapp { python: PathBuf, zipapp: PathBuf },
+    StandaloneExe(PathBuf),
+}
+
+/// Resolved JS runtime for `yt-dlp` EJS challenges: `qjs` preferred, `deno` fallback.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum ResolvedJsRuntime {
+    QuickJs(PathBuf),
+    Deno(PathBuf),
+}
+
+/// Resolves the preferred `yt-dlp` runtime (`python` + `yt-dlp-youtube.pyz`, else `yt-dlp`).
+pub fn resolve_yt_dlp_runtime(
+    locator: &BinaryLocator,
+) -> Result<ResolvedYtDlpRuntime, ProviderError> {
+    if let (Ok(python), Ok(zipapp)) = (
+        locator.resolve(BinaryKind::Python),
+        locator.resolve(BinaryKind::YtDlpZipapp),
+    ) {
+        return Ok(ResolvedYtDlpRuntime::SlimZipapp { python, zipapp });
+    }
+    locator
+        .resolve(BinaryKind::YtDlp)
+        .map(ResolvedYtDlpRuntime::StandaloneExe)
+}
+
+/// Resolves the preferred JS runtime (`qjs`, else `deno`).
+pub fn resolve_js_runtime(locator: &BinaryLocator) -> Option<ResolvedJsRuntime> {
+    if let Ok(qjs) = locator.resolve(BinaryKind::QuickJs) {
+        return Some(ResolvedJsRuntime::QuickJs(qjs));
+    }
+    locator
+        .resolve(BinaryKind::Deno)
+        .ok()
+        .map(ResolvedJsRuntime::Deno)
+}
+
+pub(super) fn build_yt_dlp_process_spec(
+    cfg: &YtMusicConfig,
+    extra_args: Vec<String>,
+) -> Result<ProcessSpec, ProviderError> {
+    let mut spec = match resolve_yt_dlp_runtime(&cfg.binary_locator)? {
+        ResolvedYtDlpRuntime::SlimZipapp { python, zipapp } => ProcessSpec::new(python)
+            .arg("-I")
+            .arg("-X")
+            .arg("utf8")
+            .arg(zipapp.display().to_string()),
+        ResolvedYtDlpRuntime::StandaloneExe(yt_dlp_path) => ProcessSpec::new(yt_dlp_path),
+    };
+
+    spec = spec
+        .arg("--no-config")
+        .arg("--force-ipv4")
+        .arg("--no-warnings");
+
+    match resolve_js_runtime(&cfg.binary_locator) {
+        Some(ResolvedJsRuntime::QuickJs(qjs_path)) => {
+            spec = spec
+                .arg("--js-runtimes")
+                .arg(format!("quickjs:{}", qjs_path.display()));
+        }
+        Some(ResolvedJsRuntime::Deno(deno_path)) => {
+            spec = spec
+                .arg("--js-runtimes")
+                .arg(format!("deno:{}", deno_path.display()));
+        }
+        None => {}
+    }
+
+    if let Ok(ffmpeg_path) = cfg.binary_locator.resolve(BinaryKind::Ffmpeg) {
+        let ffmpeg_dir = ffmpeg_path.parent().unwrap_or(ffmpeg_path.as_path());
+        spec = spec
+            .arg("--ffmpeg-location")
+            .arg(ffmpeg_dir.display().to_string());
+    }
+
+    if let Some(cookies_file) = &cfg.cookies_file {
+        spec = spec
+            .arg("--cookies")
+            .arg(cookies_file.display().to_string());
+    }
+    if let Some(browser) = cfg
+        .cookies_from_browser
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+    {
+        spec = spec.arg("--cookies-from-browser").arg(browser);
+    }
+    if let Some(ua) = cfg
+        .user_agent
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+    {
+        spec = spec.arg("--user-agent").arg(ua);
+    }
+
+    spec = spec.args(cfg.extra_yt_dlp_args.iter().cloned());
+    spec = spec.args(extra_args);
+    Ok(spec)
 }
 
 pub(super) fn yt_track_url(track_id: &str) -> String {
@@ -120,108 +227,49 @@ pub(super) fn classify_yt_dlp_error(err: ProviderError) -> ProviderError {
     }
 }
 
-pub(super) fn parse_yt_dlp_single_json(raw: &str) -> Result<YtDlpInfoJson, ProviderError> {
-    let trimmed = raw.trim();
-    if let Ok(parsed) = serde_json::from_str::<YtDlpInfoJson>(trimmed) {
-        return Ok(parsed);
-    }
-    for line in trimmed.lines().rev() {
-        let candidate = line.trim();
-        if candidate.starts_with('{') {
-            if let Ok(parsed) = serde_json::from_str::<YtDlpInfoJson>(candidate) {
-                return Ok(parsed);
-            }
-        }
-    }
-    Err(ProviderError::StreamResolutionFailed(
-        "Failed to parse yt-dlp JSON output".to_string(),
-    ))
-}
-
-pub(super) fn select_best_audio_stream(info: &YtDlpInfoJson) -> Option<SelectedYtAudio> {
-    if let Some(url) = info.url.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
-        return Some(SelectedYtAudio {
-            url: url.to_string(),
-            headers: info.http_headers.clone().unwrap_or_default(),
-            content_length: info.filesize.or(info.filesize_approx),
-            bitrate_bps: kbps_to_bps(info.abr.or(info.tbr)),
-            ext: info.ext.clone(),
-            acodec: info.acodec.clone(),
-            mime_type: info.mime_type.clone(),
-        });
-    }
-
-    let candidate = info
-        .requested_formats
-        .iter()
-        .chain(info.formats.iter())
-        .filter(|f| {
-            f.url.as_deref().is_some_and(|u| !u.trim().is_empty())
-                && f.acodec
-                    .as_deref()
-                    .is_none_or(|c| !c.eq_ignore_ascii_case("none"))
-        })
-        .max_by(|a, b| {
-            let a_audio_only = a.vcodec.as_deref().is_some_and(|v| v == "none");
-            let b_audio_only = b.vcodec.as_deref().is_some_and(|v| v == "none");
-            a_audio_only.cmp(&b_audio_only).then_with(|| {
-                a.abr
-                    .or(a.tbr)
-                    .unwrap_or(0.0)
-                    .total_cmp(&b.abr.or(b.tbr).unwrap_or(0.0))
-            })
-        })?;
-
-    Some(SelectedYtAudio {
-        url: candidate.url.clone()?,
-        headers: candidate
-            .http_headers
-            .clone()
-            .or_else(|| info.http_headers.clone())
-            .unwrap_or_default(),
-        content_length: candidate.filesize.or(candidate.filesize_approx),
-        bitrate_bps: kbps_to_bps(candidate.abr.or(candidate.tbr)),
-        ext: candidate.ext.clone().or_else(|| info.ext.clone()),
-        acodec: candidate.acodec.clone().or_else(|| info.acodec.clone()),
-        mime_type: candidate.mime_type.clone(),
-    })
-}
-
-fn kbps_to_bps(kbps: Option<f64>) -> Option<u64> {
-    kbps.filter(|v| v.is_finite() && *v > 0.0)
-        .map(|v| (v * 1000.0).round() as u64)
-}
-
-pub(super) fn infer_audio_codec(acodec: Option<&str>, ext: Option<&str>) -> AudioCodec {
-    let ac = acodec.unwrap_or("").to_ascii_lowercase();
-    if ac.contains("opus") {
-        return AudioCodec::Opus;
-    }
-    if ac.contains("mp4a") || ac.contains("aac") {
-        return AudioCodec::Aac;
-    }
-    if ac.contains("flac") {
-        return AudioCodec::Flac;
-    }
-    match ext.unwrap_or("").to_ascii_lowercase().as_str() {
-        "m4a" | "mp4" | "aac" => AudioCodec::Aac,
-        "mp3" => AudioCodec::Mp3,
-        "flac" => AudioCodec::Flac,
-        _ => AudioCodec::Opus,
-    }
-}
-
-pub(super) fn infer_mime_type(ext: Option<&str>, acodec: Option<&str>) -> Option<String> {
-    match ext.unwrap_or("").to_ascii_lowercase().as_str() {
-        "webm" => Some(if acodec.is_some_and(|c| c.contains("opus")) {
-            "audio/webm; codecs=\"opus\"".to_string()
-        } else {
-            "audio/webm".to_string()
-        }),
-        "m4a" | "mp4" => Some("audio/mp4".to_string()),
-        "opus" | "ogg" => Some("audio/ogg".to_string()),
-        "mp3" => Some("audio/mpeg".to_string()),
-        "flac" => Some("audio/flac".to_string()),
-        _ => None,
+pub(super) fn format_health_detail(
+    cfg: &YtMusicConfig,
+    has_cookie_auth: bool,
+    has_browser_auth: bool,
+) -> (bool, String) {
+    let innertube_state = if has_cookie_auth {
+        "ready(auth=cookie)"
+    } else if has_browser_auth {
+        "ready(auth=browser)"
+    } else {
+        "ready(auth=guest)"
+    };
+    let js_label = match resolve_js_runtime(&cfg.binary_locator) {
+        Some(ResolvedJsRuntime::QuickJs(p)) => format!("quickjs({})", p.display()),
+        Some(ResolvedJsRuntime::Deno(p)) => format!("deno({})", p.display()),
+        None => "none".to_string(),
+    };
+    let ffmpeg_label = if cfg.binary_locator.resolve(BinaryKind::Ffmpeg).is_ok() {
+        "present"
+    } else {
+        "optional(absent)"
+    };
+    match resolve_yt_dlp_runtime(&cfg.binary_locator) {
+        Ok(ResolvedYtDlpRuntime::SlimZipapp { python, zipapp }) => (
+            true,
+            format!(
+                "innertube={innertube_state}; runtime=zipapp({} + {}); js={js_label}; ffmpeg={ffmpeg_label}",
+                python.display(),
+                zipapp.display()
+            ),
+        ),
+        Ok(ResolvedYtDlpRuntime::StandaloneExe(exe)) => (
+            true,
+            format!(
+                "innertube={innertube_state}; runtime=exe({}); js={js_label}; ffmpeg={ffmpeg_label}",
+                exe.display()
+            ),
+        ),
+        Err(err) => (
+            false,
+            format!(
+                "innertube={innertube_state}; runtime=missing({err}); js={js_label}; ffmpeg={ffmpeg_label}"
+            ),
+        ),
     }
 }

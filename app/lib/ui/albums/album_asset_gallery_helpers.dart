@@ -232,3 +232,183 @@ class _NavCircleButton extends StatelessWidget {
     );
   }
 }
+
+/// Bounded LRU byte cache for lightbox images with eviction callbacks.
+class _LightboxByteLruCache {
+  final int maxEntries;
+  final LinkedHashMap<String, Uint8List?> _entries =
+      LinkedHashMap<String, Uint8List?>();
+
+  _LightboxByteLruCache({required this.maxEntries}) : assert(maxEntries > 0);
+
+  bool containsKey(String key) => _entries.containsKey(key);
+
+  Uint8List? operator [](String key) => _entries[key];
+
+  int get length => _entries.length;
+
+  void touch(String key) {
+    if (!_entries.containsKey(key)) return;
+    final value = _entries.remove(key);
+    _entries[key] = value;
+  }
+
+  void put(
+    String key,
+    Uint8List? value, {
+    String? protectedKey,
+    void Function(Uint8List?)? onEvict,
+  }) {
+    if (_entries.containsKey(key)) {
+      final prev = _entries.remove(key);
+      if (!identical(prev, value)) {
+        onEvict?.call(prev);
+      }
+    }
+    _entries[key] = value;
+    if (protectedKey != null &&
+        protectedKey != key &&
+        _entries.containsKey(protectedKey)) {
+      touch(protectedKey);
+    }
+    while (_entries.length > maxEntries) {
+      final oldestKey = _entries.keys.first;
+      if (oldestKey == protectedKey) break;
+      final evicted = _entries.remove(oldestKey);
+      onEvict?.call(evicted);
+    }
+  }
+
+  void clear({void Function(Uint8List?)? onEvict}) {
+    if (onEvict != null) {
+      for (final value in _entries.values) {
+        onEvict(value);
+      }
+    }
+    _entries.clear();
+  }
+}
+
+extension _AlbumAssetGalleryLightboxChrome on _AlbumAssetGalleryLightboxState {
+  Widget _buildTopBar(
+    AlbumAssetRecord asset,
+    String? resLabel,
+    String sizeLabel,
+  ) {
+    return FrostedGlassContainer(
+      blurSigma: LuminaTokens.glassDialogBlur,
+      color: LuminaTokens.glassDialogBg,
+      borderRadius: BorderRadius.circular(LuminaTokens.radiusMd),
+      border: Border.all(color: LuminaTokens.glassCardBorder),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+      child: Row(
+        children: [
+          Container(
+            key: const Key('lightbox_role_badge'),
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+            decoration: BoxDecoration(
+              color: LuminaTokens.accentBlue.withValues(alpha: 0.18),
+              borderRadius: BorderRadius.circular(LuminaTokens.radiusPill),
+              border: Border.all(
+                color: LuminaTokens.accentBlue.withValues(alpha: 0.45),
+              ),
+            ),
+            child: Text(
+              formatAlbumAssetRoleLabel(asset.role),
+              style: const TextStyle(
+                color: LuminaTokens.glassTextPrimary,
+                fontSize: 11.5,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Wrap(
+              spacing: 10,
+              runSpacing: 4,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                if (asset.displayName.isNotEmpty)
+                  Text(
+                    asset.displayName,
+                    key: const Key('lightbox_display_name'),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      color: LuminaTokens.glassTextPrimary,
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                if (resLabel != null)
+                  Text(
+                    resLabel,
+                    key: const Key('lightbox_resolution'),
+                    style: const TextStyle(
+                      color: LuminaTokens.textSecondary,
+                      fontSize: 12,
+                    ),
+                  ),
+                if (sizeLabel.isNotEmpty)
+                  Text(
+                    sizeLabel,
+                    style: const TextStyle(
+                      color: LuminaTokens.textMuted,
+                      fontSize: 12,
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          Text(
+            '${_index + 1} / ${widget.images.length}',
+            key: const Key('lightbox_counter'),
+            style: const TextStyle(
+              color: LuminaTokens.glassTextSecondary,
+              fontSize: 12.5,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          const SizedBox(width: 8),
+          IconButton(
+            key: const Key('btn_lightbox_zoom_out'),
+            tooltip: '縮小 (-)',
+            onPressed: () => _zoomBy(0.8),
+            icon: const Icon(Icons.zoom_out_rounded, size: 18),
+            color: LuminaTokens.glassTextPrimary,
+            visualDensity: VisualDensity.compact,
+          ),
+          IconButton(
+            key: const Key('btn_lightbox_zoom_in'),
+            tooltip: '放大 (+)',
+            onPressed: () => _zoomBy(1.25),
+            icon: const Icon(Icons.zoom_in_rounded, size: 18),
+            color: LuminaTokens.glassTextPrimary,
+            visualDensity: VisualDensity.compact,
+          ),
+          TextButton(
+            key: const Key('btn_lightbox_zoom_reset'),
+            onPressed: _resetZoom,
+            style: TextButton.styleFrom(
+              foregroundColor: LuminaTokens.glassTextSecondary,
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+              minimumSize: Size.zero,
+              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            ),
+            child: const Text('重設縮放', style: TextStyle(fontSize: 12)),
+          ),
+          const SizedBox(width: 4),
+          IconButton(
+            key: const Key('btn_lightbox_close'),
+            tooltip: '關閉 (Esc)',
+            onPressed: () => Navigator.of(context).pop(),
+            icon: const Icon(Icons.close_rounded, size: 20),
+            color: LuminaTokens.glassTextPrimary,
+            visualDensity: VisualDensity.compact,
+          ),
+        ],
+      ),
+    );
+  }
+}

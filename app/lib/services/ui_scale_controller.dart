@@ -35,6 +35,7 @@ class UiScaleController extends ChangeNotifier {
   bool _rememberPlaybackPosition = true;
   bool _notifyOnResample = false;
   bool _enableAudioVisualizer = true;
+  bool _enableOnlineLyrics = true;
   bool _minimizeToTrayOnClose = true;
   HomeLayoutPreset _homeLayoutPreset;
   ThemeMode _themeMode;
@@ -49,6 +50,7 @@ class UiScaleController extends ChangeNotifier {
   bool get rememberPlaybackPosition => _rememberPlaybackPosition;
   bool get notifyOnResample => _notifyOnResample;
   bool get enableAudioVisualizer => _enableAudioVisualizer;
+  bool get enableOnlineLyrics => _enableOnlineLyrics;
   bool get minimizeToTrayOnClose => _minimizeToTrayOnClose;
   HomeLayoutPreset get homeLayoutPreset => _homeLayoutPreset;
   ThemeMode get themeMode => _themeMode;
@@ -96,6 +98,7 @@ class UiScaleController extends ChangeNotifier {
     final prevRememberPlaybackPosition = _rememberPlaybackPosition;
     final prevNotifyOnResample = _notifyOnResample;
     final prevEnableAudioVisualizer = _enableAudioVisualizer;
+    final prevEnableOnlineLyrics = _enableOnlineLyrics;
     final prevMinimizeToTrayOnClose = _minimizeToTrayOnClose;
     final prevHomeLayoutPreset = _homeLayoutPreset;
     final prevThemeMode = _themeMode;
@@ -115,6 +118,9 @@ class UiScaleController extends ChangeNotifier {
     final visualizerVal =
         decoded['enableAudioVisualizer'] ?? decoded['enable_audio_visualizer'];
     _enableAudioVisualizer = visualizerVal is bool ? visualizerVal : true;
+    final onlineLyricsVal =
+        decoded['enable_online_lyrics'] ?? decoded['enableOnlineLyrics'];
+    _enableOnlineLyrics = onlineLyricsVal is bool ? onlineLyricsVal : true;
     final minimizeToTrayVal =
         decoded['minimize_to_tray_on_close'] ??
         decoded['minimizeToTrayOnClose'];
@@ -166,6 +172,7 @@ class UiScaleController extends ChangeNotifier {
         prevRememberPlaybackPosition != _rememberPlaybackPosition ||
         prevNotifyOnResample != _notifyOnResample ||
         prevEnableAudioVisualizer != _enableAudioVisualizer ||
+        prevEnableOnlineLyrics != _enableOnlineLyrics ||
         prevMinimizeToTrayOnClose != _minimizeToTrayOnClose ||
         prevHomeLayoutPreset != _homeLayoutPreset ||
         prevThemeMode != _themeMode ||
@@ -252,6 +259,7 @@ class UiScaleController extends ChangeNotifier {
       'remember_playback_position': _rememberPlaybackPosition,
       'notify_on_resample': _notifyOnResample,
       'enableAudioVisualizer': _enableAudioVisualizer,
+      'enable_online_lyrics': _enableOnlineLyrics,
       'minimize_to_tray_on_close': _minimizeToTrayOnClose,
       'homeLayoutPreset': _homeLayoutPreset.storageKey,
       'themeMode': _themeMode.name,
@@ -341,6 +349,13 @@ class UiScaleController extends ChangeNotifier {
   void setEnableAudioVisualizer(bool enabled) {
     if (_enableAudioVisualizer == enabled) return;
     _enableAudioVisualizer = enabled;
+    notifyListeners();
+    _save();
+  }
+
+  void setEnableOnlineLyrics(bool enabled) {
+    if (_enableOnlineLyrics == enabled) return;
+    _enableOnlineLyrics = enabled;
     notifyListeners();
     _save();
   }

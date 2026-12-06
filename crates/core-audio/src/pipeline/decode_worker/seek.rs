@@ -10,6 +10,7 @@ use tokio_util::sync::CancellationToken;
 
 use crate::decoder::pcm::AudioDecoder;
 use crate::engine::coordinator::PlayerCommand;
+use crate::engine::dual_deck::StandbyReclaimOutcome;
 use crate::engine::{
     DEFAULT_IDLE_RECLAIM_THRESHOLD, PlayerInner, record_playback_error,
     record_playback_error_with_code,
@@ -47,6 +48,10 @@ pub(crate) fn maybe_reclaim_idle_memory(
     idle_reclaimed: &mut bool,
 ) {
     if inner.paused.load(Ordering::Relaxed) {
+        if *idle_reclaimed && inner.dual_deck.has_reclaimable_standby() {
+            *paused_since = Some(Instant::now());
+            *idle_reclaimed = false;
+        }
         let started = *paused_since.get_or_insert_with(Instant::now);
         if !*idle_reclaimed {
             let threshold = inner
@@ -56,10 +61,16 @@ pub(crate) fn maybe_reclaim_idle_memory(
                 .unwrap_or(DEFAULT_IDLE_RECLAIM_THRESHOLD);
             if started.elapsed() >= threshold {
                 let freed = decoder.reclaim_idle_memory();
+                let standby_outcome = inner.dual_deck.reclaim_idle_standby(&inner.reaper);
+                if standby_outcome == StandbyReclaimOutcome::Contended {
+                    return;
+                }
                 drop_idle_http_connections();
                 *idle_reclaimed = true;
                 inner.idle_reclaim_count.fetch_add(1, Ordering::Relaxed);
-                tracing::info!("Idle pause memory reclamation executed (freed {freed} bytes)");
+                tracing::info!(
+                    "Idle pause memory reclamation executed (freed {freed} bytes, standby={standby_outcome:?})"
+                );
             }
         }
     } else {

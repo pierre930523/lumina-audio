@@ -22,8 +22,9 @@ extension _AlbumDetailHero on _AlbumDetailPageState {
           revision: _coverRevision,
           audioService: widget.audioService,
           libraryCache: widget.libraryCache,
-          fullResolution: true,
+          fullResolution: false,
           coverTargetSize: 1200,
+          maxCacheWidth: 1200,
           borderRadius: BorderRadius.circular(12),
           boxShadow: const [
             BoxShadow(

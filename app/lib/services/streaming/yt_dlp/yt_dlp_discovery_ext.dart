@@ -23,7 +23,12 @@ Lumina Audio — 第三方開源元件授權資訊
 
 extension _YtDlpDiscoveryExt on YtDlpService {
   Future<YtDlpEnvironmentStatus> _refreshEnvironmentImpl() async {
-    final ytDlpFuture = _locateAndProbeYtDlp();
+    final ytDlpFuture = _locateAndProbeYtDlpHybrid();
+    final quickJsFuture = _locateAndProbeAuxiliary(
+      YtDlpService.quickJsBinaryName,
+      versionArg: '--version',
+      parser: YtDlpService.parseQuickJsVersionOutput,
+    );
     final denoFuture = _locateAndProbeAuxiliary(
       YtDlpService.denoBinaryName,
       versionArg: '--version',
@@ -36,19 +41,11 @@ extension _YtDlpDiscoveryExt on YtDlpService {
     );
 
     final ytDlpResult = await ytDlpFuture;
+    final quickJsResult = await quickJsFuture;
     final denoResult = await denoFuture;
     final ffmpegResult = await ffmpegFuture;
 
     final ffmpegPath = ffmpegResult.path;
-    if (ffmpegPath != null && ffmpegPath.isNotEmpty) {
-      debugPrint(
-        '[YtDlpService] Located ffmpeg.exe: path=$ffmpegPath source=${ffmpegResult.source.name} version=${ffmpegResult.version ?? 'unknown'}',
-      );
-    } else {
-      debugPrint(
-        r'[YtDlpService] ffmpeg.exe not found (searched %LOCALAPPDATA%\LuminaAudio\bin, <exeDir>\bin, PATH)',
-      );
-    }
     final ffmpegDir = ffmpegPath != null ? File(ffmpegPath).parent.path : null;
     final licensePath = _resolveLicenseFilePath();
 
@@ -59,6 +56,15 @@ extension _YtDlpDiscoveryExt on YtDlpService {
       ytDlpSource: ytDlpResult.source,
       ytDlpVersion: ytDlpResult.version,
       clearYtDlpVersion: ytDlpResult.version == null,
+      pythonPath: ytDlpResult.pythonPath,
+      clearPythonPath: ytDlpResult.pythonPath == null,
+      ytDlpZipappPath: ytDlpResult.zipappPath,
+      clearYtDlpZipappPath: ytDlpResult.zipappPath == null,
+      quickJsPath: quickJsResult.path,
+      clearQuickJsPath: quickJsResult.path == null,
+      quickJsSource: quickJsResult.source,
+      quickJsVersion: quickJsResult.version,
+      clearQuickJsVersion: quickJsResult.version == null,
       denoPath: denoResult.path,
       clearDenoPath: denoResult.path == null,
       denoSource: denoResult.source,
@@ -77,115 +83,6 @@ extension _YtDlpDiscoveryExt on YtDlpService {
 
     _safeNotifyListeners();
     return _status;
-  }
-
-  Future<_DetectedBinary> _locateAndProbeYtDlp() async {
-    final userPath = _joinPath(userBinDir, YtDlpService.ytDlpBinaryName);
-    final bundledPath = _joinPath(bundledBinDir, YtDlpService.ytDlpBinaryName);
-
-    final hasUser = File(userPath).existsSync();
-    final hasBundled = File(bundledPath).existsSync();
-
-    if (hasUser && hasBundled) {
-      // Anti-regression comparison: probe BOTH in parallel and always pick the newer version.
-      // When equal, prefer `bundled` so an upgraded installer isn't shadowed.
-      final versions = await Future.wait<String?>(<Future<String?>>[
-        _probeBinaryVersion(
-          userPath,
-          args: const <String>['--version'],
-          parser: YtDlpService.parseYtDlpVersionOutput,
-        ),
-        _probeBinaryVersion(
-          bundledPath,
-          args: const <String>['--version'],
-          parser: YtDlpService.parseYtDlpVersionOutput,
-        ),
-      ]);
-
-      final userVersion = versions[0];
-      final bundledVersion = versions[1];
-
-      if (userVersion != null && bundledVersion != null) {
-        if (YtDlpService.compareVersionStrings(userVersion, bundledVersion) > 0) {
-          return _DetectedBinary(
-            path: userPath,
-            source: YtDlpBinarySource.userUpdated,
-            version: userVersion,
-          );
-        }
-        return _DetectedBinary(
-          path: bundledPath,
-          source: YtDlpBinarySource.bundled,
-          version: bundledVersion,
-        );
-      }
-
-      if (bundledVersion != null) {
-        return _DetectedBinary(
-          path: bundledPath,
-          source: YtDlpBinarySource.bundled,
-          version: bundledVersion,
-        );
-      }
-      if (userVersion != null) {
-        return _DetectedBinary(
-          path: userPath,
-          source: YtDlpBinarySource.userUpdated,
-          version: userVersion,
-        );
-      }
-      return _DetectedBinary(
-        path: bundledPath,
-        source: YtDlpBinarySource.bundled,
-        version: null,
-      );
-    }
-
-    if (hasUser) {
-      final version = await _probeBinaryVersion(
-        userPath,
-        args: const <String>['--version'],
-        parser: YtDlpService.parseYtDlpVersionOutput,
-      );
-      return _DetectedBinary(
-        path: userPath,
-        source: YtDlpBinarySource.userUpdated,
-        version: version,
-      );
-    }
-
-    if (hasBundled) {
-      final version = await _probeBinaryVersion(
-        bundledPath,
-        args: const <String>['--version'],
-        parser: YtDlpService.parseYtDlpVersionOutput,
-      );
-      return _DetectedBinary(
-        path: bundledPath,
-        source: YtDlpBinarySource.bundled,
-        version: version,
-      );
-    }
-
-    final sysPath = _findInSystemPath(YtDlpService.ytDlpBinaryName);
-    if (sysPath != null) {
-      final version = await _probeBinaryVersion(
-        sysPath,
-        args: const <String>['--version'],
-        parser: YtDlpService.parseYtDlpVersionOutput,
-      );
-      return _DetectedBinary(
-        path: sysPath,
-        source: YtDlpBinarySource.systemPath,
-        version: version,
-      );
-    }
-
-    return const _DetectedBinary(
-      path: null,
-      source: YtDlpBinarySource.missing,
-      version: null,
-    );
   }
 
   Future<_DetectedBinary> _locateAndProbeAuxiliary(
@@ -292,10 +189,12 @@ extension _YtDlpDiscoveryExt on YtDlpService {
   }
 
   String? _tryLocateBinariesFastSync() {
-    final userYtDlp = _joinPath(userBinDir, YtDlpService.ytDlpBinaryName);
-    final bundledYtDlp = _joinPath(bundledBinDir, YtDlpService.ytDlpBinaryName);
-    final hasUser = File(userYtDlp).existsSync();
-    final hasBundled = File(bundledYtDlp).existsSync();
+    final userSlim = _findSlimYtDlpInDir(userBinDir);
+    final bundledSlim = _findSlimYtDlpInDir(bundledBinDir);
+    final userExe = _joinPath(userBinDir, YtDlpService.ytDlpBinaryName);
+    final bundledExe = _joinPath(bundledBinDir, YtDlpService.ytDlpBinaryName);
+    final hasUser = userSlim != null || File(userExe).existsSync();
+    final hasBundled = bundledSlim != null || File(bundledExe).existsSync();
 
     // When both user and bundled copies exist, fall back to full initialize()
     // so version-based anti-regression comparison picks the newer binary.
@@ -304,12 +203,24 @@ extension _YtDlpDiscoveryExt on YtDlpService {
     }
 
     String? ytDlpPath;
+    String? pythonPath;
+    String? zipappPath;
     YtDlpBinarySource ytDlpSource = YtDlpBinarySource.missing;
-    if (hasUser) {
-      ytDlpPath = userYtDlp;
+    if (userSlim != null) {
+      ytDlpPath = userSlim.zipappPath;
+      pythonPath = userSlim.pythonPath;
+      zipappPath = userSlim.zipappPath;
       ytDlpSource = YtDlpBinarySource.userUpdated;
-    } else if (hasBundled) {
-      ytDlpPath = bundledYtDlp;
+    } else if (File(userExe).existsSync()) {
+      ytDlpPath = userExe;
+      ytDlpSource = YtDlpBinarySource.userUpdated;
+    } else if (bundledSlim != null) {
+      ytDlpPath = bundledSlim.zipappPath;
+      pythonPath = bundledSlim.pythonPath;
+      zipappPath = bundledSlim.zipappPath;
+      ytDlpSource = YtDlpBinarySource.bundled;
+    } else if (File(bundledExe).existsSync()) {
+      ytDlpPath = bundledExe;
       ytDlpSource = YtDlpBinarySource.bundled;
     } else {
       final sysYtDlp = _findInSystemPath(YtDlpService.ytDlpBinaryName);
@@ -339,6 +250,7 @@ extension _YtDlpDiscoveryExt on YtDlpService {
       return (path: null, source: YtDlpBinarySource.missing);
     }
 
+    final quickJs = locateAuxSync(YtDlpService.quickJsBinaryName);
     final deno = locateAuxSync(YtDlpService.denoBinaryName);
     final ffmpeg = locateAuxSync(YtDlpService.ffmpegBinaryName);
     final ffmpegDir = ffmpeg.path != null ? File(ffmpeg.path!).parent.path : null;
@@ -347,6 +259,13 @@ extension _YtDlpDiscoveryExt on YtDlpService {
     _status = _status.copyWith(
       ytDlpPath: ytDlpPath,
       ytDlpSource: ytDlpSource,
+      pythonPath: pythonPath,
+      clearPythonPath: pythonPath == null,
+      ytDlpZipappPath: zipappPath,
+      clearYtDlpZipappPath: zipappPath == null,
+      quickJsPath: quickJs.path,
+      clearQuickJsPath: quickJs.path == null,
+      quickJsSource: quickJs.source,
       denoPath: deno.path,
       clearDenoPath: deno.path == null,
       denoSource: deno.source,
@@ -473,8 +392,7 @@ extension _YtDlpDiscoveryExt on YtDlpService {
     // Always anchored to Platform.resolvedExecutable — NEVER CWD.
     var dir = File(Platform.resolvedExecutable).parent;
     final exeBin = _joinPath(dir.path, 'bin');
-    if (File(_joinPath(exeBin, YtDlpService.ytDlpBinaryName)).existsSync() ||
-        File(_joinPath(exeBin, YtDlpService.ffmpegBinaryName)).existsSync()) {
+    if (_dirHasBundledRuntime(exeBin)) {
       return exeBin;
     }
     for (var i = 0; i < 6; i++) {
@@ -482,10 +400,7 @@ extension _YtDlpDiscoveryExt on YtDlpService {
         dir.path,
         'windows${Platform.pathSeparator}vendor${Platform.pathSeparator}bin',
       );
-      if (File(_joinPath(vendorBin, YtDlpService.ytDlpBinaryName))
-              .existsSync() ||
-          File(_joinPath(vendorBin, YtDlpService.ffmpegBinaryName))
-              .existsSync()) {
+      if (_dirHasBundledRuntime(vendorBin)) {
         return vendorBin;
       }
       final parent = dir.parent;

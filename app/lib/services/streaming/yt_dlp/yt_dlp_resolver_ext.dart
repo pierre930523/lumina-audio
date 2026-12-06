@@ -34,13 +34,14 @@ extension _YtDlpResolverExt on YtDlpService {
       }
     }
 
-    final ytDlpPath = await ensureAvailable();
+    await ensureAvailable();
     if (_disposed || myEpoch != _foregroundEpoch) {
       throw const YtDlpException('串流解析已取消', isCancelled: true);
     }
 
     final args = YtDlpService.buildResolveArgs(
       videoId: trimmedId,
+      quickJsPath: _status.quickJsPath,
       denoPath: _status.denoPath,
       ffmpegDir: _status.ffmpegDir,
       cookiesFilePath: cookiesFilePath,
@@ -48,10 +49,11 @@ extension _YtDlpResolverExt on YtDlpService {
       extractorArgs: extractorArgs,
       remoteComponents: remoteComponents,
     );
+    final invocation = _buildYtDlpInvocation(args);
 
     final capture = await _runProcessCapture(
-      executable: ytDlpPath,
-      arguments: args,
+      executable: invocation.executable,
+      arguments: invocation.arguments,
       timeout: resolveTimeout,
       requestId: playRequestId,
       onHandleCreated: (handle) {
@@ -191,14 +193,16 @@ extension _YtDlpResolverExt on YtDlpService {
 
         final args = YtDlpService.buildResolveArgs(
           videoId: trimmedId,
+          quickJsPath: _status.quickJsPath,
           denoPath: _status.denoPath,
           ffmpegDir: _status.ffmpegDir,
           cookiesFilePath: cookiesFilePath,
         );
+        final invocation = _buildYtDlpInvocation(args);
 
         final capture = await _runProcessCapture(
-          executable: ytDlpPath,
-          arguments: args,
+          executable: invocation.executable,
+          arguments: invocation.arguments,
           timeout: resolveTimeout,
           onHandleCreated: (handle) {
             if (_disposed || myPreloadEpoch != _preloadEpoch) {

@@ -15,6 +15,7 @@ use crate::resilience::RetryPolicy;
 pub struct YtMusicAuthUpdate {
     pub cookies_file: Option<PathBuf>,
     pub cookies_from_browser: Option<String>,
+    pub cookies_header: Option<String>,
 }
 
 /// Optional async callback invoked under [`crate::resilience::SingleFlightRefreshGate`] when auth/cookies expire.
@@ -26,14 +27,18 @@ pub type YtMusicCredentialRefresher = Arc<
 
 /// Configuration for [`super::YtMusicProvider`].
 ///
-/// Binary paths are never hardcoded; `yt-dlp`, optional `deno`, and optional `ffmpeg`
-/// are always resolved through [`BinaryLocator`].
+/// Binary paths are never hardcoded; `python` + `yt-dlp-youtube.pyz` / `yt-dlp`,
+/// `qjs` / `deno`, and optional `ffmpeg` are always resolved through [`BinaryLocator`].
 #[derive(Debug, Clone, Default)]
 pub struct YtMusicConfig {
     pub binary_locator: BinaryLocator,
     pub cookies_file: Option<PathBuf>,
     pub cookies_from_browser: Option<String>,
+    pub cookies_header: Option<String>,
     pub user_agent: Option<String>,
+    pub innertube_base_url: Option<String>,
+    pub innertube_hl: Option<String>,
+    pub innertube_gl: Option<String>,
     pub extra_yt_dlp_args: Vec<String>,
     pub retry_policy: RetryPolicy,
 }

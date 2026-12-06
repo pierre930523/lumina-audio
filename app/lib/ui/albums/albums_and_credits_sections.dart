@@ -244,6 +244,7 @@ extension _AlbumsAndCreditsSections on _AlbumsAndCreditsViewState {
               child: _showCreditsGraph
                   ? _buildCreditsGraph()
                   : Stack(
+                      clipBehavior: Clip.none,
                       children: [
                         Positioned.fill(child: _buildAlbumsCollection()),
                         if (_selectedKeys.isNotEmpty)
@@ -303,8 +304,8 @@ extension _AlbumsAndCreditsSections on _AlbumsAndCreditsViewState {
                 _effectiveLayoutController.showCardContainer;
             final showHiddenMode = _effectiveLayoutController.showHiddenAlbums;
             final bottomPad = _selectedKeys.isNotEmpty
-                ? LuminaTokens.bottomScrollClearance + 80.0
-                : LuminaTokens.bottomScrollClearance;
+                ? LuminaTokens.bottomScrollClearance + 96.0
+                : LuminaTokens.bottomScrollClearance + 16.0;
 
             Key cardKeyFor(int index, CanonicalAlbumSummary album) {
               final hasEarlierSameId = visibleAlbums
@@ -371,45 +372,50 @@ extension _AlbumsAndCreditsSections on _AlbumsAndCreditsViewState {
             );
             final mainExtent = itemWidth + (showCardContainer ? 76.0 : 58.0);
 
-            return SmoothScrollWrapper(
-              controller: _scrollController,
-              child: GridView.builder(
-                key: const Key('album_grid_view'),
+            return ClipRect(
+              key: const Key('album_grid_vertical_clip'),
+              clipper: const _VerticalOnlyClipper(),
+              child: SmoothScrollWrapper(
                 controller: _scrollController,
-                padding: EdgeInsets.fromLTRB(
-                  LuminaTokens.spaceLg,
-                  LuminaTokens.spaceLg,
-                  LuminaTokens.spaceLg,
-                  bottomPad,
+                child: GridView.builder(
+                  key: const Key('album_grid_view'),
+                  controller: _scrollController,
+                  clipBehavior: Clip.none,
+                  padding: EdgeInsets.fromLTRB(
+                    LuminaTokens.spaceLg,
+                    28.0,
+                    LuminaTokens.spaceLg,
+                    bottomPad,
+                  ),
+                  gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                    crossAxisCount: crossCount,
+                    crossAxisSpacing: spacing,
+                    mainAxisSpacing: spacing,
+                    mainAxisExtent: mainExtent,
+                  ),
+                  itemCount: visibleAlbums.length,
+                  itemBuilder: (context, index) {
+                    final album = visibleAlbums[index];
+                    return AlbumCollectionCard(
+                      key: cardKeyFor(index, album),
+                      album: album,
+                      coverRevision: _coverRevision,
+                      audioService: widget.audioService,
+                      libraryCache: widget.libraryCache,
+                      listenLaterController: widget.listenLaterController,
+                      showCardContainer: showCardContainer,
+                      showHiddenMode: showHiddenMode,
+                      multiSelectMode: _multiSelectMode,
+                      isSelected: _selectedKeys.contains(album.selectionKey),
+                      onOpenAlbumDetail: () => _openAlbum(album.effectiveGroupId),
+                      onTapCard: () => _handleAlbumCardTap(index, album),
+                      onToggleSelect: () => _toggleItemSelection(index, album),
+                      onPlayAlbum: () => _playAlbum(album),
+                      onAddToQueue: () => _addAlbumToQueue(album),
+                      onOpenArtist: () => _openArtistForAlbum(album),
+                    );
+                  },
                 ),
-                gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                  crossAxisCount: crossCount,
-                  crossAxisSpacing: spacing,
-                  mainAxisSpacing: spacing,
-                  mainAxisExtent: mainExtent,
-                ),
-                itemCount: visibleAlbums.length,
-                itemBuilder: (context, index) {
-                  final album = visibleAlbums[index];
-                  return AlbumCollectionCard(
-                    key: cardKeyFor(index, album),
-                    album: album,
-                    coverRevision: _coverRevision,
-                    audioService: widget.audioService,
-                    libraryCache: widget.libraryCache,
-                    listenLaterController: widget.listenLaterController,
-                    showCardContainer: showCardContainer,
-                    showHiddenMode: showHiddenMode,
-                    multiSelectMode: _multiSelectMode,
-                    isSelected: _selectedKeys.contains(album.selectionKey),
-                    onOpenAlbumDetail: () => _openAlbum(album.effectiveGroupId),
-                    onTapCard: () => _handleAlbumCardTap(index, album),
-                    onToggleSelect: () => _toggleItemSelection(index, album),
-                    onPlayAlbum: () => _playAlbum(album),
-                    onAddToQueue: () => _addAlbumToQueue(album),
-                    onOpenArtist: () => _openArtistForAlbum(album),
-                  );
-                },
               ),
             );
           },
@@ -455,4 +461,20 @@ extension _AlbumsAndCreditsSections on _AlbumsAndCreditsViewState {
       defaultPlaylistName: 'Selected Albums',
     );
   }
+}
+
+class _VerticalOnlyClipper extends CustomClipper<Rect> {
+  static const double _horizontalBleed = 64.0;
+  const _VerticalOnlyClipper();
+
+  @override
+  Rect getClip(Size size) => Rect.fromLTRB(
+    -_horizontalBleed,
+    0.0,
+    size.width + _horizontalBleed,
+    size.height,
+  );
+
+  @override
+  bool shouldReclip(covariant _VerticalOnlyClipper oldClipper) => false;
 }

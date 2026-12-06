@@ -10,7 +10,7 @@ extension _LibraryIndexArtwork on LibraryIndexCache {
   }) {
     final cacheKey = (targetId, revision);
     if (_artworkPathCache.containsKey(cacheKey)) {
-      return Future.value(_artworkPathCache[cacheKey]);
+      return Future.value(_getArtworkPathLru(cacheKey));
     }
     final inFlight = _inFlightArtwork[cacheKey];
     if (inFlight != null) return inFlight;
@@ -72,14 +72,14 @@ extension _LibraryIndexArtwork on LibraryIndexCache {
 
     final cacheKey = (targetId, revision);
     if (_artworkPathCache.containsKey(cacheKey)) {
-      return _artworkPathCache[cacheKey];
+      return _getArtworkPathLru(cacheKey);
     }
 
     await _acquireArtworkSlot(audioService);
     try {
       if (epoch != _artworkCacheEpoch) return null;
       if (_artworkPathCache.containsKey(cacheKey)) {
-        return _artworkPathCache[cacheKey];
+        return _getArtworkPathLru(cacheKey);
       }
       final res = await audioService.getArtwork(
         targetId,
@@ -90,11 +90,11 @@ extension _LibraryIndexArtwork on LibraryIndexCache {
       if (res != null && res['found'] == true) {
         final cp = res['cache_path']?.toString();
         if (cp != null && cp.isNotEmpty) {
-          _artworkPathCache[cacheKey] = cp;
+          _putArtworkPathLru(cacheKey, cp);
           return cp;
         }
       }
-      _artworkPathCache[cacheKey] = null;
+      _putArtworkPathLru(cacheKey, null);
       return null;
     } catch (_) {
       return null;

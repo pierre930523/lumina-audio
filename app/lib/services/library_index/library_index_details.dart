@@ -22,7 +22,7 @@ extension _LibraryIndexDetailsExt on LibraryIndexCache {
       _evictAlbumByIdImpl(sanitized.id);
       return;
     }
-    _albumDetailsById[sanitized.id] = sanitized;
+    _putAlbumDetailLru(sanitized.id, sanitized);
     if (!_albumsById.containsKey(sanitized.id)) {
       _albumsById[sanitized.id] = CanonicalAlbumSummary(
         id: sanitized.id,
@@ -119,7 +119,7 @@ extension _LibraryIndexDetailsExt on LibraryIndexCache {
       }
       final detail = _albumDetailsById[entityId];
       if (detail != null) {
-        _albumDetailsById[entityId] = detail.copyWith(preference: preference);
+        _putAlbumDetailLru(entityId, detail.copyWith(preference: preference));
         changed = true;
       }
     } else if (entityType == 'artist') {
@@ -162,7 +162,7 @@ extension _LibraryIndexDetailsExt on LibraryIndexCache {
     bool forceRefresh = false,
   }) {
     if (!forceRefresh) {
-      final cached = _albumDetailsById[albumId];
+      final cached = _getAlbumDetailLru(albumId);
       if (cached != null) return Future.value(cached);
     }
 
@@ -183,7 +183,7 @@ extension _LibraryIndexDetailsExt on LibraryIndexCache {
               return null;
             }
             if (gen == _refreshGeneration) {
-              _albumDetailsById[albumId] = sanitized;
+              _putAlbumDetailLru(albumId, sanitized);
               _albumsById.putIfAbsent(
                 albumId,
                 () => CanonicalAlbumSummary(

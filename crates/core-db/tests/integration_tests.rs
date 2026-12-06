@@ -2425,7 +2425,14 @@ async fn test_normalize_match_key_nfkc_and_db_pragmas() {
         .fetch_one(&pool)
         .await
         .unwrap();
-    assert_eq!(cache_size.0, -32_000);
+    assert_eq!(cache_size.0, -8_000);
+
+    assert_eq!(pool.options().get_max_connections(), 8);
+    assert_eq!(pool.options().get_min_connections(), 1);
+    assert_eq!(
+        pool.options().get_idle_timeout(),
+        Some(std::time::Duration::from_secs(60))
+    );
 
     let temp_store: (i64,) = sqlx::query_as("PRAGMA temp_store")
         .fetch_one(&pool)

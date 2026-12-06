@@ -107,13 +107,31 @@ mixin _ServerTransportAndMediaMixin on _ServerAudioServiceBase {
   }
 
   @override
+  void setOnlineLyricsEnabled(bool enabled) {
+    final wasEnabled = _onlineLyricsEnabled;
+    _onlineLyricsEnabled = enabled;
+    if (!wasEnabled &&
+        enabled &&
+        _state.track != null &&
+        _currentLyrics.isEmpty) {
+      unawaited(
+        _fetchLyrics(
+          _state.track!.id,
+          path: _state.track!.filePath,
+          track: _state.track,
+        ),
+      );
+    }
+  }
+
+  @override
   Future<Map<String, dynamic>?> getLyrics(
     String trackId, {
     String? path,
   }) async {
     final (code, data) = await _requestJson(
       'GET',
-      '/api/v1/lyrics/${Uri.encodeComponent(trackId)}',
+      _buildLyricsPath(trackId),
     );
     if (code == 200 && data is Map<String, dynamic>) return data;
     return null;

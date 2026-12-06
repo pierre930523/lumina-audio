@@ -188,6 +188,10 @@ mixin _CoordinatingAudioServiceDelegatesMixin
       inner.clearUserLyrics(trackId, path: path);
 
   @override
+  void setOnlineLyricsEnabled(bool enabled) =>
+      inner.setOnlineLyricsEnabled(enabled);
+
+  @override
   Future<CanonicalAlbumDetail?> getAlbumDetail(String albumId) =>
       inner.getAlbumDetail(albumId);
 

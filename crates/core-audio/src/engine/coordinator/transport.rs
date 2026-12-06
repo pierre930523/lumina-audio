@@ -41,6 +41,35 @@ pub(super) fn handle_pause(st: &CoordinatorState) {
     }
 }
 
+fn restore_deferred_standby_if_any(st: &CoordinatorState) {
+    if st.active.is_none()
+        || st.inner.stopped.load(Ordering::Relaxed)
+        || st.inner.paused.load(Ordering::Relaxed)
+    {
+        return;
+    }
+    let sb = st.inner.dual_deck.standby_idx();
+    if st.inner.dual_deck.deck_state(sb) != DeckState::Idle {
+        return;
+    }
+    if let Some(deferred) = st.inner.dual_deck.take_deferred_standby() {
+        let player = AudioPlayer {
+            inner: Arc::clone(&st.inner),
+            cmd_tx: st.cmd_tx.clone(),
+        };
+        let _ = player.prepare_standby_internal(
+            deferred.origin,
+            deferred.source_label,
+            false,
+            false,
+            None,
+            None,
+            deferred.track_meta,
+            false,
+        );
+    }
+}
+
 pub(super) fn handle_resume(st: &mut CoordinatorState) {
     if let Some(sess) = &st.active {
         sess.fade_ctrl.request_play_fade_in();
@@ -115,6 +144,7 @@ pub(super) fn handle_resume(st: &mut CoordinatorState) {
             st.saved_recovery = Some(rec);
         }
     }
+    restore_deferred_standby_if_any(st);
 }
 
 pub(super) fn handle_seek_ms(st: &mut CoordinatorState, was_ended: bool) {

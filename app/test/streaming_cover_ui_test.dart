@@ -786,8 +786,11 @@ void main() {
         final albImg = tester.widget<Image>(
           find.byKey(const ValueKey('cover_net_$alb1200')),
         );
-        expect(albImg.image, isA<NetworkImage>());
-        expect(albImg.image, isNot(isA<ResizeImage>()));
+        expect(albImg.image, isA<ResizeImage>());
+        final albResized = albImg.image as ResizeImage;
+        expect(albResized.imageProvider, isA<NetworkImage>());
+        expect((albResized.imageProvider as NetworkImage).url, alb1200);
+        expect(albResized.width, 200);
 
         final podImg = tester.widget<Image>(
           find.byKey(const ValueKey('streaming_cover_$pod1200')),

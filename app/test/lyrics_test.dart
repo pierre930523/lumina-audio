@@ -75,7 +75,11 @@ void main() {
     );
 
     final text = tester.widget<Text>(find.byType(Text));
-    expect(text.style?.fontSize, closeTo(21.0 * 1.2, 0.01));
+    expect(text.style?.fontSize, closeTo(28.0 * 1.2, 0.01));
+    final inactiveScale = tester.widget<AnimatedScale>(
+      find.byType(AnimatedScale),
+    );
+    expect(inactiveScale.scale, closeTo(21.0 / 28.0, 0.001));
   });
 
   testWidgets('LyricsView renders lines and supports tap-to-seek', (
@@ -407,5 +411,72 @@ void main() {
 
     lineCenter = tester.getCenter(find.byKey(const Key('lyric_line_2')));
     expect(lineCenter.dy, closeTo(viewportH * 0.5, 1.0));
+  });
+
+  testWidgets('LyricsView active-line transition keeps line heights invariant and scrolls monotonically', (
+    WidgetTester tester,
+  ) async {
+    const viewportH = 600.0;
+    final lyrics = <LyricLine>[
+      const LyricLine(
+        start: Duration(seconds: 0),
+        end: Duration(seconds: 4),
+        text: 'First lyric line near the wrap boundary for stability check',
+      ),
+      const LyricLine(
+        start: Duration(seconds: 4),
+        end: Duration(seconds: 8),
+        text: "You tell 'em that no one outdoes us 你得告訴他們我們是最好的",
+      ),
+      const LyricLine(
+        start: Duration(seconds: 8),
+        end: Duration(seconds: 12),
+        text: 'Third line following the wrapped line',
+      ),
+    ];
+
+    Widget buildView(Duration pos) => MaterialApp(
+      home: Scaffold(
+        body: SizedBox(
+          width: 480,
+          height: viewportH,
+          child: LyricsView(lyrics: lyrics, currentPosition: pos, isPlaying: true),
+        ),
+      ),
+    );
+
+    await tester.pumpWidget(buildView(const Duration(seconds: 1)));
+    await tester.pumpAndSettle();
+
+    double lineHeight(int i) =>
+        tester.getSize(find.byKey(Key('lyric_line_$i'))).height;
+    final initialHeights = [lineHeight(0), lineHeight(1), lineHeight(2)];
+
+    final listView = tester.widget<ListView>(find.byType(ListView));
+    final controller = listView.controller!;
+    final startOffset = controller.offset;
+
+    await tester.pumpWidget(buildView(const Duration(seconds: 5)));
+    await tester.pump();
+
+    var prevOffset = startOffset;
+    for (int step = 0; step < 32; step++) {
+      await tester.pump(const Duration(milliseconds: 16));
+      for (int i = 0; i < initialHeights.length; i++) {
+        expect(lineHeight(i), initialHeights[i]);
+      }
+      final current = controller.offset;
+      expect(current, greaterThanOrEqualTo(prevOffset - 0.01));
+      prevOffset = current;
+    }
+
+    await tester.pumpAndSettle();
+    for (int i = 0; i < initialHeights.length; i++) {
+      expect(lineHeight(i), initialHeights[i]);
+    }
+    expect(
+      tester.getCenter(find.byKey(const Key('lyric_line_1'))).dy,
+      closeTo(viewportH * 0.5, 1.0),
+    );
   });
 }

@@ -103,6 +103,8 @@ impl SegmentLruCache {
             self.lru.clear();
             self.total_bytes = 0;
         }
+        self.entries.shrink_to_fit();
+        self.lru.shrink_to_fit();
         before.saturating_sub(self.total_bytes)
     }
 }

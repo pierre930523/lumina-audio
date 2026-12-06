@@ -212,6 +212,7 @@ mixin _FfiMediaAndLibraryMixin on _FfiAudioServiceBase {
       final targetPayload = jsonEncode({
         'track_id': trackId,
         'file_path': ?path,
+        'allow_online': _onlineLyricsEnabled,
       });
       final raw = await _callReadWorker<String>('get_lyrics', {
         'payload': targetPayload,

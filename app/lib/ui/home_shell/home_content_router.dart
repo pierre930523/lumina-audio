@@ -20,13 +20,9 @@ extension _HomeContentRouter on _HomeScreenState {
         topBarHeight: isDesktop ? WindowDragBar.kDefaultHeight : 0.0,
       );
     } else {
-      final maskedContent = _BottomEdgeFadeMask(
-        key: const Key('main_content_bottom_fade_mask'),
-        fadeHeight: 28.0,
-        child: _buildActiveContent(
-          isDesktop: isDesktop,
-          availWidth: availWidth,
-        ),
+      final activeContent = _buildActiveContent(
+        isDesktop: isDesktop,
+        availWidth: availWidth,
       );
       final extendBehindTopBar =
           isDesktop &&
@@ -36,10 +32,10 @@ extension _HomeContentRouter on _HomeScreenState {
           ? Column(
               children: [
                 const SizedBox(height: WindowDragBar.kDefaultHeight),
-                Expanded(child: maskedContent),
+                Expanded(child: activeContent),
               ],
             )
-          : maskedContent;
+          : activeContent;
     }
 
     final switcher = AnimatedSwitcher(
@@ -110,39 +106,43 @@ extension _HomeContentRouter on _HomeScreenState {
           isDesktop && preset == HomeLayoutPreset.auraQuickResume
               ? WindowDragBar.kDefaultHeight
               : 0.0;
-      return ListenableBuilder(
-        listenable: Listenable.merge([_playlistService, _scaleController]),
-        builder: (context, _) {
-          final currentPreset = _scaleController.homeLayoutPreset;
-          final effectiveTopInset =
-              isDesktop && currentPreset == HomeLayoutPreset.auraQuickResume
-                  ? WindowDragBar.kDefaultHeight
-                  : topInset;
-          return HomeStageView(
-            preset: currentPreset,
-            audioService: _effectiveAudioService,
-            dataController: _homeDataController,
-            libraryCache: _libraryCache,
-            paletteService: _paletteService,
-            smartPlaylists: _playlistService.playlists,
-            auraFollowCover: _scaleController.auraFollowCover,
-            minimalCoverMode: _scaleController.minimalCoverMode,
-            initialScrollOffset: savedOffset,
-            topInset: effectiveTopInset,
-            onScrollOffsetChanged: onOffsetChanged,
-            onOpenAlbums: () => _selectTab(HomeTab.albums),
-            onOpenLibrary: () => _selectTab(HomeTab.library),
-            onOpenCredits: () => _openArtistCredits(null),
-            onOpenDsp: () => _selectTab(HomeTab.dsp),
-            onOpenZones: () => _selectTab(HomeTab.zones),
-            onOpenAppearance: () => _selectTab(HomeTab.appearance),
-            onOpenLibrarySettings: () => _selectTab(HomeTab.librarySettings),
-            onOpenProviderSettings: () => _selectTab(HomeTab.settings),
-            onOpenAlbumDetail: _openAlbumDetail,
-            onOpenSmartPlaylist: _openSmartPlaylist,
-            onOpenSmartPlaylists: () => _selectTab(HomeTab.smartPlaylists),
-          );
-        },
+      return _BottomEdgeFadeMask(
+        key: const Key('main_content_bottom_fade_mask'),
+        fadeHeight: 28.0,
+        child: ListenableBuilder(
+          listenable: Listenable.merge([_playlistService, _scaleController]),
+          builder: (context, _) {
+            final currentPreset = _scaleController.homeLayoutPreset;
+            final effectiveTopInset =
+                isDesktop && currentPreset == HomeLayoutPreset.auraQuickResume
+                    ? WindowDragBar.kDefaultHeight
+                    : topInset;
+            return HomeStageView(
+              preset: currentPreset,
+              audioService: _effectiveAudioService,
+              dataController: _homeDataController,
+              libraryCache: _libraryCache,
+              paletteService: _paletteService,
+              smartPlaylists: _playlistService.playlists,
+              auraFollowCover: _scaleController.auraFollowCover,
+              minimalCoverMode: _scaleController.minimalCoverMode,
+              initialScrollOffset: savedOffset,
+              topInset: effectiveTopInset,
+              onScrollOffsetChanged: onOffsetChanged,
+              onOpenAlbums: () => _selectTab(HomeTab.albums),
+              onOpenLibrary: () => _selectTab(HomeTab.library),
+              onOpenCredits: () => _openArtistCredits(null),
+              onOpenDsp: () => _selectTab(HomeTab.dsp),
+              onOpenZones: () => _selectTab(HomeTab.zones),
+              onOpenAppearance: () => _selectTab(HomeTab.appearance),
+              onOpenLibrarySettings: () => _selectTab(HomeTab.librarySettings),
+              onOpenProviderSettings: () => _selectTab(HomeTab.settings),
+              onOpenAlbumDetail: _openAlbumDetail,
+              onOpenSmartPlaylist: _openSmartPlaylist,
+              onOpenSmartPlaylists: () => _selectTab(HomeTab.smartPlaylists),
+            );
+          },
+        ),
       );
     }
 
@@ -164,11 +164,16 @@ extension _HomeContentRouter on _HomeScreenState {
       valueListenable: _measuredMiniPlayerHeight,
       builder: (context, measuredHeight, _) {
         final bottomPad = usesFloatingPill
-            ? (measuredHeight ?? fallbackMiniHeight)
+            ? (measuredHeight ?? fallbackMiniHeight) + 12.0
             : 0.0;
         return Padding(
-          padding: EdgeInsets.fromLTRB(hPad, 8, hPad, bottomPad),
-          child: switch (_activeTab) {
+          padding: EdgeInsets.fromLTRB(0.0, 8.0, 0.0, bottomPad),
+          child: _BottomEdgeFadeMask(
+            key: const Key('main_content_bottom_fade_mask'),
+            fadeHeight: 28.0,
+            child: Padding(
+              padding: EdgeInsets.symmetric(horizontal: hPad),
+              child: switch (_activeTab) {
             HomeTab.library => StreamBuilder<PlaybackState>(
               stream: _effectiveAudioService.stateStream,
               initialData: _effectiveAudioService.currentState,
@@ -386,6 +391,8 @@ extension _HomeContentRouter on _HomeScreenState {
             ),
             _ => const SizedBox.shrink(),
           },
+            ),
+          ),
         );
       },
     );

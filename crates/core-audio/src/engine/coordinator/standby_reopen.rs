@@ -71,6 +71,9 @@ pub(super) fn handle_reopen_onto_standby(
         .dual_deck
         .standby_buffered_ms
         .store(0, Ordering::Relaxed);
+    if !is_mismatch_recovery {
+        st.inner.dual_deck.clear_deferred_standby();
+    }
     st.inner.format_reinit_count.fetch_add(1, Ordering::SeqCst);
     if is_manual_skip {
         st.inner

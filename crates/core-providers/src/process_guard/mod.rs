@@ -152,19 +152,37 @@ mod tests {
     #[test]
     fn binary_kind_names_and_env_vars() {
         assert_eq!(BinaryKind::YtDlp.base_name(), "yt-dlp");
+        assert_eq!(BinaryKind::YtDlpZipapp.base_name(), "yt-dlp-youtube.pyz");
+        assert_eq!(BinaryKind::Python.base_name(), "python");
+        assert_eq!(BinaryKind::QuickJs.base_name(), "qjs");
         assert_eq!(BinaryKind::YtDlp.env_var(), "LUMINA_YT_DLP_PATH");
+        assert_eq!(BinaryKind::YtDlpZipapp.env_var(), "LUMINA_YT_DLP_PYZ_PATH");
+        assert_eq!(BinaryKind::Python.env_var(), "LUMINA_PYTHON_PATH");
+        assert_eq!(BinaryKind::QuickJs.env_var(), "LUMINA_QUICKJS_PATH");
         assert_eq!(BinaryKind::Ffmpeg.env_var(), "LUMINA_FFMPEG_PATH");
         assert_eq!(BinaryKind::Deno.env_var(), "LUMINA_DENO_PATH");
 
         #[cfg(target_os = "windows")]
         {
             assert_eq!(BinaryKind::YtDlp.executable_name(), "yt-dlp.exe");
+            assert_eq!(
+                BinaryKind::YtDlpZipapp.executable_name(),
+                "yt-dlp-youtube.pyz"
+            );
+            assert_eq!(BinaryKind::Python.executable_name(), "python.exe");
+            assert_eq!(BinaryKind::QuickJs.executable_name(), "qjs.exe");
             assert_eq!(BinaryKind::Ffmpeg.executable_name(), "ffmpeg.exe");
             assert_eq!(BinaryKind::Deno.executable_name(), "deno.exe");
         }
         #[cfg(not(target_os = "windows"))]
         {
             assert_eq!(BinaryKind::YtDlp.executable_name(), "yt-dlp");
+            assert_eq!(
+                BinaryKind::YtDlpZipapp.executable_name(),
+                "yt-dlp-youtube.pyz"
+            );
+            assert_eq!(BinaryKind::Python.executable_name(), "python3");
+            assert_eq!(BinaryKind::QuickJs.executable_name(), "qjs");
             assert_eq!(BinaryKind::Ffmpeg.executable_name(), "ffmpeg");
             assert_eq!(BinaryKind::Deno.executable_name(), "deno");
         }

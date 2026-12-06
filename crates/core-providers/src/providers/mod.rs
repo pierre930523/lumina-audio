@@ -14,6 +14,9 @@ pub use deezer::DeezerMediaProvider;
 pub use qobuz::QobuzMediaProvider;
 pub use tidal::TidalMediaProvider;
 pub use ytmusic::{
-    GuardedProcessRunner, YtDlpCommandRunner, YtMusicAuthUpdate, YtMusicConfig,
-    YtMusicCredentialRefresher, YtMusicProvider,
+    DEFAULT_INNERTUBE_BASE_URL, GuardedProcessRunner, InnerTubeClient, ResolvedJsRuntime,
+    ResolvedYtDlpRuntime, YtDlpCommandRunner, YtMusicAuthUpdate, YtMusicConfig, YtMusicCookieAuth,
+    YtMusicCredentialRefresher, YtMusicProvider, compute_sapisid_hash,
+    extract_sapisid_from_cookie_header, load_cookie_auth, parse_netscape_cookies_content,
+    resolve_js_runtime, resolve_yt_dlp_runtime,
 };

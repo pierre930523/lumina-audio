@@ -8,8 +8,8 @@ use std::thread;
 use core_types::{DeckState, DeckTrackMetadata, StreamKey};
 
 use super::decode_handle::{
-    ActiveOutputProfile, DeckDecodeHandle, DeckMetadataSnapshot, RtPcmInboxPayload,
-    RtWireInboxPayload,
+    ActiveOutputProfile, DeckDecodeHandle, DeckMetadataSnapshot, DeferredStandbySpec,
+    RtPcmInboxPayload, RtWireInboxPayload,
 };
 use super::transition::{RtTransitionEvent, RtTransitionKind};
 
@@ -33,6 +33,8 @@ pub(crate) struct DualDeckControl {
     pub(crate) standby_target_frame: [Arc<AtomicU64>; 2],
     pub(crate) deck_meta: [RwLock<Option<DeckMetadataSnapshot>>; 2],
     pub(crate) deck_track_meta: [RwLock<Option<DeckTrackMetadata>>; 2],
+    pub(crate) standby_intent: RwLock<Option<DeferredStandbySpec>>,
+    pub(crate) deferred_standby: RwLock<Option<DeferredStandbySpec>>,
     pub(crate) swap_generation: Arc<AtomicU64>,
     pub(crate) committed_deck_gen: AtomicU64,
     pub(crate) active_profile: RwLock<Option<ActiveOutputProfile>>,
@@ -96,6 +98,8 @@ impl DualDeckControl {
             standby_target_frame: [Arc::new(AtomicU64::new(0)), Arc::new(AtomicU64::new(0))],
             deck_meta: [RwLock::new(None), RwLock::new(None)],
             deck_track_meta: [RwLock::new(None), RwLock::new(None)],
+            standby_intent: RwLock::new(None),
+            deferred_standby: RwLock::new(None),
             swap_generation: Arc::new(AtomicU64::new(0)),
             committed_deck_gen: AtomicU64::new(0),
             active_profile: RwLock::new(None),

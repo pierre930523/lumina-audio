@@ -53,6 +53,7 @@ impl AudioPlayer {
         self.inner
             .has_queued_next_spec
             .store(false, Ordering::SeqCst);
+        self.inner.dual_deck.clear_deferred_standby();
         self.inner
             .dual_deck
             .cancel_standby_nonblocking(&self.inner.reaper);
@@ -69,6 +70,7 @@ impl AudioPlayer {
         self.inner
             .has_queued_next_spec
             .store(false, Ordering::SeqCst);
+        self.inner.dual_deck.clear_deferred_standby();
         self.inner.paused.store(false, Ordering::SeqCst);
         self.inner.frames_rendered.store(0, Ordering::SeqCst);
         self.inner.buffered_ms.store(0, Ordering::Relaxed);
@@ -174,8 +176,8 @@ impl AudioPlayer {
         self.inner.l2_cache_manager()
     }
 
-    /// Configures how long a paused session waits before releasing proxy LRU caches and idle HTTP
-    /// sockets (defaults to 10 minutes).
+    /// Configures how long a paused session waits before releasing standby pre-decode buffers,
+    /// proxy LRU caches, and idle HTTP sockets (defaults to 60 seconds).
     pub fn set_idle_reclaim_threshold(&self, threshold: Duration) {
         if let Ok(mut guard) = self.inner.idle_reclaim_threshold.write() {
             *guard = threshold;

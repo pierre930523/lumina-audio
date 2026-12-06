@@ -187,15 +187,17 @@ extension _LyricsViewBodyExt on _LyricsViewState {
         fontScale: _fontScale,
       );
     } else {
-      content = AnimatedDefaultTextStyle(
+      final textWidget = AnimatedDefaultTextStyle(
         duration: const Duration(milliseconds: 320),
         curve: Curves.easeOutCubic,
         style: TextStyle(
-          color: isActive
-              ? LuminaTokens.glassTextPrimary
+          color: isSynced
+              ? (isActive
+                  ? LuminaTokens.glassTextPrimary
+                  : LuminaTokens.glassTextSecondary)
               : LuminaTokens.glassTextSecondary,
-          fontSize: (isActive ? 26.0 : 19.0) * _fontScale,
-          fontWeight: isActive ? FontWeight.w800 : FontWeight.w600,
+          fontSize: (isSynced ? 26.0 : 19.0) * _fontScale,
+          fontWeight: isSynced ? FontWeight.w800 : FontWeight.w600,
           height: 1.45,
         ),
         child: Text(
@@ -203,6 +205,16 @@ extension _LyricsViewBodyExt on _LyricsViewState {
           textAlign: align,
         ),
       );
+      content = isSynced
+          ? AnimatedScale(
+              scale: isActive ? 1.0 : (19.0 / 26.0),
+              alignment:
+                  widget.centered ? Alignment.center : Alignment.centerLeft,
+              duration: const Duration(milliseconds: 320),
+              curve: Curves.easeOutCubic,
+              child: textWidget,
+            )
+          : textWidget;
     }
 
     if (widget.isTransitionSettled) {
@@ -211,13 +223,12 @@ extension _LyricsViewBodyExt on _LyricsViewState {
         duration: const Duration(milliseconds: 320),
         curve: Curves.easeOutCubic,
         builder: (context, val, child) {
-          if (!widget.isTransitionSettled || val <= 0.05) {
-            return child!;
-          }
+          final shouldBlur = widget.isTransitionSettled && val > 0.05;
           return ImageFiltered(
+            enabled: shouldBlur,
             imageFilter: ui.ImageFilter.blur(
-              sigmaX: val,
-              sigmaY: val,
+              sigmaX: shouldBlur ? val : 0.0,
+              sigmaY: shouldBlur ? val : 0.0,
             ),
             child: child,
           );
@@ -230,7 +241,7 @@ extension _LyricsViewBodyExt on _LyricsViewState {
     final lineKey = _lineKeys.putIfAbsent(index, () => GlobalKey());
     return Padding(
       key: lineKey,
-      padding: EdgeInsets.symmetric(vertical: 8 * _fontScale),
+      padding: EdgeInsets.symmetric(vertical: 5 * _fontScale),
       child: AnimatedOpacity(
         opacity: opacity,
         duration: const Duration(milliseconds: 320),

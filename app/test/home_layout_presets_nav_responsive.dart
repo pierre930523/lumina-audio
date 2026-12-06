@@ -229,24 +229,77 @@ void _registerNavAndResponsivePresetTests() {
                 }
 
                 // Verify top capsule & layout switcher don't overlap wordmark on desktop sidebar-less view.
-                if (preset.isSidebarless && sz.width >= 1280 && scale == 1.0) {
-                  final wordmark = find.byKey(const Key('topbar_brand_wordmark'));
-                  final capsuleNav = find.byKey(const Key('topbar_floating_nav_capsule'));
-                  final switcherBtn = find.byKey(const Key('btn_home_layout_switcher'));
-                  expect(
-                    tester.getRect(wordmark).overlaps(tester.getRect(capsuleNav)),
-                    isFalse,
-                  );
-                  expect(
-                    tester.getRect(capsuleNav).overlaps(tester.getRect(switcherBtn)),
-                    isFalse,
-                  );
+                  if (preset.isSidebarless && sz.width >= 1280 && scale == 1.0) {
+                    final wordmark = find.byKey(const Key('topbar_brand_wordmark'));
+                    final capsuleNav = find.byKey(const Key('topbar_floating_nav_capsule'));
+                    final switcherBtn = find.byKey(const Key('btn_home_layout_switcher'));
+                    expect(
+                      tester.getRect(wordmark).overlaps(tester.getRect(capsuleNav)),
+                      isFalse,
+                    );
+                    expect(
+                      tester.getRect(capsuleNav).overlaps(tester.getRect(switcherBtn)),
+                      isFalse,
+                    );
+                  }
                 }
               }
             }
           }
-        }
-      },
-    );
-  });
+        },
+      );
+
+      testWidgets(
+        'Albums tab clears floating mini-player with >=10px gap and allows unclipped horizontal glow bleed',
+        (tester) async {
+          _setupMockWindowChannel(tester);
+          _setViewport(tester, const Size(1440, 900));
+          addTearDown(tester.view.reset);
+
+          final svc = MockAudioService();
+          final scaleCtrl = UiScaleController(
+            initialHomeLayoutPreset: HomeLayoutPreset.auraQuickResume,
+          );
+          addTearDown(() {
+            svc.dispose();
+            scaleCtrl.dispose();
+          });
+
+          await tester.pumpWidget(
+            LuminaApp(audioService: svc, uiScaleController: scaleCtrl),
+          );
+          await tester.pumpAndSettle();
+
+          await tester.tap(find.byKey(const Key('capsule_nav_albums')));
+          await tester.pumpAndSettle();
+
+          final fadeRect = tester.getRect(
+            find.byKey(const Key('main_content_bottom_fade_mask')),
+          );
+          final pillRect = tester.getRect(
+            find.byKey(const Key('liquid_glass_capsule')),
+          );
+          final albumsRect = tester.getRect(find.byType(AlbumsAndCreditsView));
+
+          expect(fadeRect.bottom, lessThanOrEqualTo(pillRect.top - 10.0));
+          expect(fadeRect.left, lessThan(albumsRect.left));
+          expect(fadeRect.right, greaterThan(albumsRect.right));
+
+          final gridFinder = find.byKey(const Key('album_grid_view'));
+          final grid = tester.widget<GridView>(gridFinder);
+          expect(grid.clipBehavior, Clip.none);
+
+          final clipRectWidget = tester.widget<ClipRect>(
+            find.byKey(const Key('album_grid_vertical_clip')),
+          );
+          final gridSize = tester.getSize(gridFinder);
+          final clipRect = clipRectWidget.clipper!.getClip(gridSize);
+          expect(clipRect.left, lessThan(0.0));
+          expect(clipRect.right, greaterThan(gridSize.width));
+          expect(clipRect.top, 0.0);
+          expect(clipRect.bottom, gridSize.height);
+        },
+      );
+    },
+  );
 }

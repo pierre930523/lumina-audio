@@ -20,10 +20,24 @@ part 'library_index/library_index_grouping.dart';
 /// aggregations, and verified artwork file paths with deduplicated in-flight
 /// loading so detail views render on frame 0 without blank/black flashes.
 class LibraryIndexCache extends ChangeNotifier {
+  static const int defaultMaxAlbumDetails = 128;
+  static const int defaultMaxArtworkPaths = 300;
+
+  final int maxAlbumDetails;
+  final int maxArtworkPaths;
+
+  LibraryIndexCache({
+    this.maxAlbumDetails = defaultMaxAlbumDetails,
+    this.maxArtworkPaths = defaultMaxArtworkPaths,
+  }) : assert(maxAlbumDetails > 0),
+       assert(maxArtworkPaths > 0);
+
   final Map<String, CanonicalAlbumSummary> _albumsById = {};
-  final Map<String, CanonicalAlbumDetail> _albumDetailsById = {};
+  final LinkedHashMap<String, CanonicalAlbumDetail> _albumDetailsById =
+      LinkedHashMap<String, CanonicalAlbumDetail>();
   final Map<String, ArtistIndexEntry> _artistsByKey = {};
-  final Map<(String, int), String?> _artworkPathCache = {};
+  final LinkedHashMap<(String, int), String?> _artworkPathCache =
+      LinkedHashMap<(String, int), String?>();
 
   static const int _maxConcurrentArtworkRequests = 2;
 
@@ -178,7 +192,7 @@ class LibraryIndexCache extends ChangeNotifier {
     for (final d in details) {
       final sanitized = _filterEmptyVersions(d);
       if (sanitized.versions.isNotEmpty) {
-        _albumDetailsById[sanitized.id] = sanitized;
+        _putAlbumDetailLru(sanitized.id, sanitized);
       }
     }
     _rebuildIndex(
@@ -258,13 +272,43 @@ class LibraryIndexCache extends ChangeNotifier {
   void putAlbumDetailSync(CanonicalAlbumDetail detail) =>
       _putAlbumDetailSyncImpl(detail);
 
+  CanonicalAlbumDetail? _getAlbumDetailLru(String albumId) {
+    final hit = _albumDetailsById.remove(albumId);
+    if (hit == null) return null;
+    _albumDetailsById[albumId] = hit;
+    return hit;
+  }
+
+  void _putAlbumDetailLru(String albumId, CanonicalAlbumDetail detail) {
+    _albumDetailsById.remove(albumId);
+    _albumDetailsById[albumId] = detail;
+    while (_albumDetailsById.length > maxAlbumDetails) {
+      _albumDetailsById.remove(_albumDetailsById.keys.first);
+    }
+  }
+
+  String? _getArtworkPathLru((String, int) key) {
+    if (!_artworkPathCache.containsKey(key)) return null;
+    final hit = _artworkPathCache.remove(key);
+    _artworkPathCache[key] = hit;
+    return hit;
+  }
+
+  void _putArtworkPathLru((String, int) key, String? path) {
+    _artworkPathCache.remove(key);
+    _artworkPathCache[key] = path;
+    while (_artworkPathCache.length > maxArtworkPaths) {
+      _artworkPathCache.remove(_artworkPathCache.keys.first);
+    }
+  }
+
   /// Synchronous summary lookup for frame-0 Hero rendering.
   CanonicalAlbumSummary? getAlbumSummarySync(String albumId) =>
       _albumsById[albumId];
 
   /// Synchronous album detail lookup for frame-0 rendering.
   CanonicalAlbumDetail? getAlbumDetailSync(String albumId) =>
-      _albumDetailsById[albumId];
+      _getAlbumDetailLru(albumId);
 
   /// Loads and caches [CanonicalAlbumDetail] from [audioService], deduplicating
   /// concurrent requests for the same [albumId].
@@ -365,7 +409,7 @@ class LibraryIndexCache extends ChangeNotifier {
       _artworkPathCache.containsKey((targetId, revision));
 
   String? getArtworkPathSync(String targetId, {int revision = 0}) =>
-      _artworkPathCache[(targetId, revision)];
+      _getArtworkPathLru((targetId, revision));
 
   void setArtworkPathSync(
     String targetId,
@@ -373,7 +417,7 @@ class LibraryIndexCache extends ChangeNotifier {
     int revision = 0,
     bool notify = false,
   }) {
-    _artworkPathCache[(targetId, revision)] = path;
+    _putArtworkPathLru((targetId, revision), path);
     if (notify) notifyListeners();
   }
 

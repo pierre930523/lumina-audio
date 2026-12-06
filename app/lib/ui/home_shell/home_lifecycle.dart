@@ -53,6 +53,9 @@ extension _HomeLifecycle on _HomeScreenState {
     _lastAuraFollowCover = _scaleController.auraFollowCover;
     _lastMinimalCoverMode = _scaleController.minimalCoverMode;
     widget.audioService.setVisualizerSettingEnabled(false);
+    widget.audioService.setOnlineLyricsEnabled(
+      _scaleController.enableOnlineLyrics,
+    );
     _scaleController.addListener(_boundScaleControllerVisualizerChanged);
     _scaleController.addListener(_boundScaleAppearanceChanged);
     _librarySettingsController = LibrarySettingsController()..load();

@@ -40,8 +40,8 @@ pub use search::{
 pub use write_coordinator::DbWriteCoordinator;
 
 /// Initializes SQLite database with WAL mode, foreign keys, 5s busy timeout,
-/// normal synchronous mode, tuned cache/checkpoint pragmas, and max 8 pooled connections,
-/// applying embedded migrations.
+/// normal synchronous mode, tuned cache/checkpoint pragmas, and 1..=8 pooled connections
+/// (60s idle timeout to release burst connection page caches), applying embedded migrations.
 pub async fn open_database(db_path: &Path) -> Result<SqlitePool> {
     if let Some(parent) = db_path.parent() {
         tokio::fs::create_dir_all(parent).await?;
@@ -54,12 +54,14 @@ pub async fn open_database(db_path: &Path) -> Result<SqlitePool> {
         .synchronous(SqliteSynchronous::Normal)
         .busy_timeout(Duration::from_secs(5))
         .foreign_keys(true)
-        .pragma("cache_size", "-32000")
+        .pragma("cache_size", "-8000")
         .pragma("temp_store", "MEMORY")
         .pragma("wal_autocheckpoint", "2000");
 
     let pool = SqlitePoolOptions::new()
         .max_connections(8)
+        .min_connections(1)
+        .idle_timeout(Duration::from_secs(60))
         .connect_with(options)
         .await?;
 

@@ -4,17 +4,21 @@
 
 .DESCRIPTION
     1. Runs scripts/prepare_release_deps.ps1 (unless -SkipPrepareDeps is passed).
-    2. Verifies app/windows/vendor/bin/{yt-dlp.exe, deno.exe, ffmpeg.exe, THIRD_PARTY_LICENSES.txt}
-       all exist and are non-empty.
+    2. Verifies staged vendor runtime artifacts (slim python+pyz or yt-dlp.exe, qjs.exe or deno.exe,
+       optional ffmpeg.exe, and THIRD_PARTY_LICENSES.txt).
     3. Ensures target/release/core_ffi.dll exists (runs `cargo build --release -p core-ffi` if missing).
     4. Runs `flutter build windows --release` inside app/.
-    5. Verifies app/build/windows/x64/runner/Release/ contains all required deliverables and reports
-       MSVC Runtime DLL presence. Aborts non-zero if any required deliverable is missing.
+    5. Verifies app/build/windows/x64/runner/Release/ contains all required deliverables.
 #>
 [CmdletBinding()]
 param(
     [switch]$SkipPrepareDeps,
+    [ValidateSet('slim', 'exe')][string]$YtDlpMode = 'slim',
+    [ValidateSet('quickjs', 'deno')][string]$JsRuntime = 'quickjs',
+    [switch]$IncludeFfmpeg,
     [string]$YtDlpVersion = "latest",
+    [string]$PythonVersion = "3.13.11",
+    [string]$QuickJsVersion = "latest",
     [string]$DenoVersion = "latest",
     [string]$FfmpegVersion = "latest",
     [switch]$ForcePrepareDeps
@@ -31,10 +35,7 @@ $ReleaseDir = Join-Path $RepoRoot 'app\build\windows\x64\runner\Release'
 $PrepareDepsScript = Join-Path $PSScriptRoot 'prepare_release_deps.ps1'
 
 function Assert-NonEmptyFile {
-    param(
-        [Parameter(Mandatory)][string]$Path,
-        [Parameter(Mandatory)][string]$Label
-    )
+    param([Parameter(Mandatory)][string]$Path, [Parameter(Mandatory)][string]$Label)
     if (-not (Test-Path -LiteralPath $Path -PathType Leaf)) {
         throw "Required deliverable missing: $Label ($Path)"
     }
@@ -50,94 +51,89 @@ Write-Host "Repo root   : $RepoRoot"
 Write-Host "Release dir : $ReleaseDir"
 Write-Host ""
 
-# -----------------------------------------------------------------------------
-# Step 1: Prepare vendored runtime dependencies
-# -----------------------------------------------------------------------------
 if (-not $SkipPrepareDeps) {
     Write-Host "[Step 1/5] Preparing vendored runtime dependencies..." -ForegroundColor Cyan
     $prepParams = @{
-        YtDlpVersion  = $YtDlpVersion
-        DenoVersion   = $DenoVersion
-        FfmpegVersion = $FfmpegVersion
+        YtDlpMode      = $YtDlpMode
+        JsRuntime      = $JsRuntime
+        YtDlpVersion   = $YtDlpVersion
+        PythonVersion  = $PythonVersion
+        QuickJsVersion = $QuickJsVersion
+        DenoVersion    = $DenoVersion
+        FfmpegVersion  = $FfmpegVersion
     }
-    if ($ForcePrepareDeps) {
-        $prepParams['Force'] = $true
-    }
+    if ($IncludeFfmpeg) { $prepParams['IncludeFfmpeg'] = $true }
+    if ($ForcePrepareDeps) { $prepParams['Force'] = $true }
     & $PrepareDepsScript @prepParams
-    if ($LASTEXITCODE -ne 0) {
-        throw "prepare_release_deps.ps1 failed with exit code $LASTEXITCODE."
-    }
+    if ($LASTEXITCODE -ne 0) { throw "prepare_release_deps.ps1 failed with exit code $LASTEXITCODE." }
 } else {
     Write-Host "[Step 1/5] Skipping prepare_release_deps.ps1 (-SkipPrepareDeps)." -ForegroundColor DarkYellow
 }
 
-# -----------------------------------------------------------------------------
-# Step 2: Verify staged vendor binaries & license bundle
-# -----------------------------------------------------------------------------
 Write-Host ""
 Write-Host "[Step 2/5] Verifying staged files in $VendorBinDir ..." -ForegroundColor Cyan
-$requiredStaged = @(
-    'yt-dlp.exe',
-    'deno.exe',
-    'ffmpeg.exe',
-    'THIRD_PARTY_LICENSES.txt'
-)
-foreach ($name in $requiredStaged) {
-    $full = Join-Path $VendorBinDir $name
-    $bytes = Assert-NonEmptyFile -Path $full -Label "vendor/bin/$name"
-    Write-Host ("  [OK] {0,-26} ({1:N0} bytes)" -f $name, $bytes) -ForegroundColor Green
+$hasSlimYtDlp = (Test-Path -LiteralPath (Join-Path $VendorBinDir 'python\python.exe') -PathType Leaf) -and
+                (Test-Path -LiteralPath (Join-Path $VendorBinDir 'yt-dlp-youtube.pyz') -PathType Leaf)
+$hasExeYtDlp = Test-Path -LiteralPath (Join-Path $VendorBinDir 'yt-dlp.exe') -PathType Leaf
+if (-not $hasSlimYtDlp -and -not $hasExeYtDlp) {
+    throw "Missing staged yt-dlp runtime in $VendorBinDir (expected python\python.exe + yt-dlp-youtube.pyz, or yt-dlp.exe)."
+}
+if ($hasSlimYtDlp) {
+    $null = Assert-NonEmptyFile -Path (Join-Path $VendorBinDir 'python\python.exe') -Label 'vendor/bin/python/python.exe'
+    $null = Assert-NonEmptyFile -Path (Join-Path $VendorBinDir 'yt-dlp-youtube.pyz') -Label 'vendor/bin/yt-dlp-youtube.pyz'
+    Write-Host "  [OK] slim yt-dlp runtime (python\python.exe + yt-dlp-youtube.pyz)" -ForegroundColor Green
+} else {
+    $null = Assert-NonEmptyFile -Path (Join-Path $VendorBinDir 'yt-dlp.exe') -Label 'vendor/bin/yt-dlp.exe'
+    Write-Host "  [OK] standalone yt-dlp.exe" -ForegroundColor Green
 }
 
-# -----------------------------------------------------------------------------
-# Step 3: Ensure Rust core_ffi.dll (Release) exists
-# -----------------------------------------------------------------------------
+$hasQjs = Test-Path -LiteralPath (Join-Path $VendorBinDir 'qjs.exe') -PathType Leaf
+$hasDeno = Test-Path -LiteralPath (Join-Path $VendorBinDir 'deno.exe') -PathType Leaf
+if (-not $hasQjs -and -not $hasDeno) {
+    throw "Missing staged JS runtime in $VendorBinDir (expected qjs.exe or deno.exe)."
+}
+if ($hasQjs) {
+    $null = Assert-NonEmptyFile -Path (Join-Path $VendorBinDir 'qjs.exe') -Label 'vendor/bin/qjs.exe'
+    Write-Host "  [OK] qjs.exe" -ForegroundColor Green
+} else {
+    $null = Assert-NonEmptyFile -Path (Join-Path $VendorBinDir 'deno.exe') -Label 'vendor/bin/deno.exe'
+    Write-Host "  [OK] deno.exe" -ForegroundColor Green
+}
+
+if ($IncludeFfmpeg) {
+    $null = Assert-NonEmptyFile -Path (Join-Path $VendorBinDir 'ffmpeg.exe') -Label 'vendor/bin/ffmpeg.exe'
+    Write-Host "  [OK] ffmpeg.exe" -ForegroundColor Green
+}
+$null = Assert-NonEmptyFile -Path (Join-Path $VendorBinDir 'THIRD_PARTY_LICENSES.txt') -Label 'vendor/bin/THIRD_PARTY_LICENSES.txt'
+Write-Host "  [OK] THIRD_PARTY_LICENSES.txt" -ForegroundColor Green
+
 Write-Host ""
 Write-Host "[Step 3/5] Checking Rust core_ffi.dll ..." -ForegroundColor Cyan
 if (-not (Test-Path -LiteralPath $CoreFfiDll -PathType Leaf) -or (Get-Item -LiteralPath $CoreFfiDll).Length -le 0) {
-    Write-Host "  target/release/core_ffi.dll not found. Building via cargo build --release -p core-ffi ..." -ForegroundColor Yellow
+    Write-Host "  Building target/release/core_ffi.dll ..." -ForegroundColor Yellow
     Push-Location $RepoRoot
     try {
         & cargo build --release -p core-ffi
-        if ($LASTEXITCODE -ne 0) {
-            throw "cargo build --release -p core-ffi failed with exit code $LASTEXITCODE."
-        }
-    } finally {
-        Pop-Location
-    }
+        if ($LASTEXITCODE -ne 0) { throw "cargo build --release -p core-ffi failed with exit code $LASTEXITCODE." }
+    } finally { Pop-Location }
 }
 $coreBytes = Assert-NonEmptyFile -Path $CoreFfiDll -Label 'target/release/core_ffi.dll'
 Write-Host ("  [OK] target/release/core_ffi.dll ({0:N0} bytes)" -f $coreBytes) -ForegroundColor Green
 
-# -----------------------------------------------------------------------------
-# Step 4: Build Flutter Windows Release
-# -----------------------------------------------------------------------------
 Write-Host ""
 Write-Host "[Step 4/5] Running flutter build windows --release in $AppDir ..." -ForegroundColor Cyan
 Push-Location $AppDir
 try {
     & flutter build windows --release
-    if ($LASTEXITCODE -ne 0) {
-        throw "flutter build windows --release failed with exit code $LASTEXITCODE."
-    }
-} finally {
-    Pop-Location
-}
+    if ($LASTEXITCODE -ne 0) { throw "flutter build windows --release failed with exit code $LASTEXITCODE." }
+} finally { Pop-Location }
 
-# -----------------------------------------------------------------------------
-# Step 5: Verify Release bundle deliverables & report MSVC runtime DLLs
-# -----------------------------------------------------------------------------
 Write-Host ""
 Write-Host "[Step 5/5] Verifying Release deliverables in $ReleaseDir ..." -ForegroundColor Cyan
-$requiredReleaseFiles = @(
-    'lumina_app.exe',
-    'core_ffi.dll',
-    'flutter_windows.dll',
-    'WebView2Loader.dll',
-    'bin\yt-dlp.exe',
-    'bin\deno.exe',
-    'bin\ffmpeg.exe',
-    'THIRD_PARTY_LICENSES.txt'
-)
+$requiredReleaseFiles = @('lumina_app.exe', 'core_ffi.dll', 'flutter_windows.dll', 'WebView2Loader.dll', 'THIRD_PARTY_LICENSES.txt')
+if ($hasSlimYtDlp) { $requiredReleaseFiles += @('bin\python\python.exe', 'bin\yt-dlp-youtube.pyz') } else { $requiredReleaseFiles += 'bin\yt-dlp.exe' }
+if ($hasQjs) { $requiredReleaseFiles += 'bin\qjs.exe' } else { $requiredReleaseFiles += 'bin\deno.exe' }
+if ($IncludeFfmpeg) { $requiredReleaseFiles += 'bin\ffmpeg.exe' }
 
 $missingDeliverables = @()
 foreach ($rel in $requiredReleaseFiles) {
@@ -149,27 +145,6 @@ foreach ($rel in $requiredReleaseFiles) {
         $sizeMb = [math]::Round((Get-Item -LiteralPath $full).Length / 1MB, 2)
         Write-Host ("  [OK]      {0,-28} ({1,6} MB)" -f $rel, $sizeMb) -ForegroundColor Green
     }
-}
-
-Write-Host ""
-Write-Host "MSVC Runtime DLL status in Release bundle:" -ForegroundColor Cyan
-$coreMsvcDlls = @('vcruntime140.dll', 'vcruntime140_1.dll', 'msvcp140.dll')
-$extraMsvcDlls = @(Get-ChildItem -LiteralPath $ReleaseDir -Filter '*.dll' -ErrorAction SilentlyContinue |
-    Where-Object { $_.Name -imatch '^(vcruntime|msvcp|concrt|vccorlib|api-ms-win-crt).*\.dll$' } |
-    Sort-Object Name)
-
-foreach ($dllName in $coreMsvcDlls) {
-    $dllPath = Join-Path $ReleaseDir $dllName
-    if (Test-Path -LiteralPath $dllPath -PathType Leaf) {
-        $sizeKb = [math]::Round((Get-Item -LiteralPath $dllPath).Length / 1KB, 1)
-        Write-Host ("  [PRESENT] {0,-24} ({1,6} KB)" -f $dllName, $sizeKb) -ForegroundColor Green
-    } else {
-        Write-Host ("  [ABSENT]  {0,-24} (target machines will need VC++ 2015-2022 Redist x64)" -f $dllName) -ForegroundColor Yellow
-    }
-}
-if ($extraMsvcDlls.Count -gt 0) {
-    $extraNames = ($extraMsvcDlls | Select-Object -ExpandProperty Name) -join ', '
-    Write-Host "  All detected CRT/MSVC DLLs ($($extraMsvcDlls.Count)): $extraNames"
 }
 
 if ($missingDeliverables.Count -gt 0) {

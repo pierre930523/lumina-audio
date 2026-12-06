@@ -221,6 +221,18 @@ class _GeneralSettingsPanelState extends State<GeneralSettingsPanel> {
                         onChanged: libSettings.setAutoMarkListenLaterListened,
                       ),
                     ],
+                    const Divider(color: LuminaTokens.glassCardDivider, height: 1),
+                    SettingsSwitchRow(
+                      key: const Key('switch_online_lyrics_lrclib'),
+                      title: '線上歌詞自動查詢（LRCLIB）',
+                      subtitle:
+                          '本機無內嵌或同名歌詞檔時，自動透過開放式 LRCLIB 公開 API 查詢同步歌詞並快取。',
+                      value: scaleController.enableOnlineLyrics,
+                      onChanged: (v) {
+                        scaleController.setEnableOnlineLyrics(v);
+                        audioService.setOnlineLyricsEnabled(v);
+                      },
+                    ),
                   ],
                 ),
                 const SizedBox(height: LuminaTokens.spaceMd),

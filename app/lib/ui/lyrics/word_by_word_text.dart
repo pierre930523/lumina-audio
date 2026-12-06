@@ -20,37 +20,49 @@ class WordByWordText extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final Widget textWidget;
     if (!isActiveLine || line.words.isEmpty) {
-      return Text(
+      textWidget = Text(
         line.text,
         textAlign: textAlign,
         style: TextStyle(
           color: isActiveLine
               ? LuminaTokens.textPrimary
               : LuminaTokens.textSecondary,
-          fontSize: (isActiveLine ? 28.0 : 21.0) * fontScale,
-          fontWeight: isActiveLine ? FontWeight.w800 : FontWeight.w600,
+          fontSize: 28.0 * fontScale,
+          fontWeight: FontWeight.w800,
           height: 1.4,
+        ),
+      );
+    } else {
+      final inheritedFontFamily = DefaultTextStyle.of(context).style.fontFamily;
+      textWidget = RichText(
+        textAlign: textAlign,
+        text: TextSpan(
+          children: line.words.map((word) {
+            final sung = word.isActiveAt(currentPosition);
+            return TextSpan(
+              text: word.text,
+              style: TextStyle(
+                fontFamily: inheritedFontFamily,
+                color: sung ? LuminaTokens.textPrimary : LuminaTokens.textMuted,
+                fontSize: 28.0 * fontScale,
+                fontWeight: FontWeight.w800,
+                height: 1.4,
+              ),
+            );
+          }).toList(),
         ),
       );
     }
 
-    return RichText(
-      textAlign: textAlign,
-      text: TextSpan(
-        children: line.words.map((word) {
-          final sung = word.isActiveAt(currentPosition);
-          return TextSpan(
-            text: word.text,
-            style: TextStyle(
-              color: sung ? LuminaTokens.textPrimary : LuminaTokens.textMuted,
-              fontSize: 28.0 * fontScale,
-              fontWeight: sung ? FontWeight.w800 : FontWeight.w600,
-              height: 1.4,
-            ),
-          );
-        }).toList(),
-      ),
+    return AnimatedScale(
+      scale: isActiveLine ? 1.0 : (21.0 / 28.0),
+      alignment:
+          textAlign == TextAlign.center ? Alignment.center : Alignment.centerLeft,
+      duration: const Duration(milliseconds: 320),
+      curve: Curves.easeOutCubic,
+      child: textWidget,
     );
   }
 }

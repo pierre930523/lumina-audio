@@ -23,6 +23,20 @@ pub(crate) enum StandbyWakeState {
     Cancelled,
 }
 
+#[derive(Clone)]
+pub(crate) struct DeferredStandbySpec {
+    pub(crate) origin: PlayerOrigin,
+    pub(crate) source_label: String,
+    pub(crate) track_meta: Option<DeckTrackMetadata>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum StandbyReclaimOutcome {
+    Released,
+    NotNeeded,
+    Contended,
+}
+
 pub(crate) struct DeckDecodeHandle {
     #[allow(dead_code)]
     pub(crate) deck_gen: u64,

@@ -117,6 +117,7 @@ abstract class _ServerAudioServiceBase implements AudioService {
   HttpClient? _activePlayHttpClient;
   Future<void>? _reloadTracksFuture;
   final Set<String> _reloadedScanIds = <String>{};
+  bool _onlineLyricsEnabled = true;
   bool _disposed = false;
 
   static final HttpOverrides _directHttpOverrides = _DirectHttpOverrides();
@@ -251,9 +252,38 @@ abstract class _ServerAudioServiceBase implements AudioService {
     }
   }
 
-  Future<void> _fetchLyrics(String trackId, {String? path}) async {
+  String _buildLyricsPath(String trackId, {TrackInfo? track}) {
+    final query = <String, String>{
+      'allow_online': _onlineLyricsEnabled.toString(),
+      if (track != null && track.title.trim().isNotEmpty)
+        'title': track.title.trim(),
+      if (track != null && track.artist.trim().isNotEmpty)
+        'artist': track.artist.trim(),
+      if (track != null && track.album.trim().isNotEmpty)
+        'album': track.album.trim(),
+      if (track != null && track.duration.inMilliseconds > 0)
+        'duration_ms': track.duration.inMilliseconds.toString(),
+    };
+    final encodedQuery = Uri(queryParameters: query).query;
+    return '/api/v1/lyrics/${Uri.encodeComponent(trackId)}?$encodedQuery';
+  }
+
+  Future<void> _fetchLyrics(
+    String trackId, {
+    String? path,
+    TrackInfo? track,
+  }) async {
     try {
-      final res = await getLyrics(trackId, path: path);
+      final Map<String, dynamic>? res;
+      if (track != null) {
+        final (code, data) = await _requestJson(
+          'GET',
+          _buildLyricsPath(trackId, track: track),
+        );
+        res = (code == 200 && data is Map<String, dynamic>) ? data : null;
+      } else {
+        res = await getLyrics(trackId, path: path);
+      }
       if (res != null && res['found'] == true && res['lines'] is List) {
         final rawLines = res['lines'] as List;
         final parsed = <LyricLine>[];

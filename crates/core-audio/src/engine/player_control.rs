@@ -60,6 +60,7 @@ impl AudioPlayer {
             fc.request_stop_fade_out();
         }
         let _ = self.swap_cancel_and_bump_epoch(None, CancellationToken::new());
+        self.inner.dual_deck.clear_deferred_standby();
         self.inner
             .dual_deck
             .cancel_standby_nonblocking(&self.inner.reaper);
@@ -85,6 +86,9 @@ impl AudioPlayer {
             .store(0, Ordering::Relaxed);
         if let Ok(mut spec_lock) = self.inner.active_source_spec.write() {
             *spec_lock = None;
+        }
+        if let Ok(mut q) = self.inner.queued_next.write() {
+            *q = None;
         }
         if let Ok(mut next_spec_lock) = self.inner.queued_next_spec.write() {
             *next_spec_lock = None;

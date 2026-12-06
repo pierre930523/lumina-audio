@@ -202,6 +202,7 @@ abstract class _FfiAudioServiceBase
 
   VisualizerLifecycleCoordinator? _visualizerCoordinator;
   bool _visualizerSettingEnabled = true;
+  bool _onlineLyricsEnabled = true;
   bool _isNowPlayingVisible = false;
   bool _isWindowMinimized = false;
 
@@ -366,6 +367,12 @@ abstract class _FfiAudioServiceBase
     final targetPayload = jsonEncode({
       'track_id': target.id,
       'file_path': ?target.filePath,
+      if (target.title.trim().isNotEmpty) 'title': target.title.trim(),
+      if (target.artist.trim().isNotEmpty) 'artist': target.artist.trim(),
+      if (target.album.trim().isNotEmpty) 'album': target.album.trim(),
+      if (target.duration.inMilliseconds > 0)
+        'duration_ms': target.duration.inMilliseconds,
+      'allow_online': _onlineLyricsEnabled,
     });
     final raw = await _callReadWorker<String>('get_lyrics', {
       'payload': targetPayload,

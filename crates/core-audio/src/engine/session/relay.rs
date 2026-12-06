@@ -76,6 +76,7 @@ pub(crate) fn relay_loop(
                         }
                         if evt.kind != RtTransitionKind::MismatchCrossfadeFlip {
                             inner.dual_deck.set_deck_track_meta(from_idx, None);
+                            inner.dual_deck.clear_deferred_standby();
                         }
                         inner.dual_deck.set_deck_key(from_idx, None);
                         inner

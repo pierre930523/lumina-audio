@@ -97,6 +97,28 @@ extension _HomeWindowTray on _HomeScreenState {
     }
   }
 
+  void _trimImageCacheForBackground({bool clearLive = true}) {
+    if (_isExiting) return;
+    final imageCache = PaintingBinding.instance.imageCache;
+    if (!clearLive) {
+      imageCache.clear();
+      return;
+    }
+    if (_didTrimImageCacheForBackground) return;
+    _didTrimImageCacheForBackground = true;
+    final hadEntries =
+        imageCache.currentSize > 0 ||
+        imageCache.liveImageCount > 0 ||
+        imageCache.pendingImageCount > 0;
+    imageCache.clear();
+    imageCache.clearLiveImages();
+    if (hadEntries &&
+        WidgetsBinding.instance.framesEnabled &&
+        !WidgetsBinding.instance.hasScheduledFrame) {
+      WidgetsBinding.instance.scheduleFrame();
+    }
+  }
+
   void _handleWindowClose() {
     if (_isExiting) return;
     if (_scaleController.minimizeToTrayOnClose) {
@@ -106,11 +128,17 @@ extension _HomeWindowTray on _HomeScreenState {
       );
       unawaited(_playbackPersistenceService.saveImmediate(snap));
       if (mounted) {
+        _trimImageCacheForBackground(clearLive: false);
         _refreshState(() {
           _isHiddenToTray = true;
         });
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (!mounted || !_isHiddenToTray || _isExiting) return;
+          _trimImageCacheForBackground();
+        });
       } else {
         _isHiddenToTray = true;
+        _trimImageCacheForBackground();
       }
       _effectiveAudioService.setWindowMinimized(true);
       unawaited(_windowController.hide());
@@ -123,6 +151,7 @@ extension _HomeWindowTray on _HomeScreenState {
     if (_isExiting) return;
     // Never disable root TickerMode on taskbar minimize; only minimize audio/visualizer work.
     _effectiveAudioService.setWindowMinimized(true);
+    _trimImageCacheForBackground();
   }
 
   void _handleWindowRestoredOrFocused() {
@@ -133,6 +162,7 @@ extension _HomeWindowTray on _HomeScreenState {
         _windowController.isMinimizedNotifier.value;
 
     _isHiddenToTray = false;
+    _didTrimImageCacheForBackground = false;
     _windowController.isHiddenToTrayNotifier.value = false;
     _windowController.isMinimizedNotifier.value = false;
     _effectiveAudioService.setWindowMinimized(false);

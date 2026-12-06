@@ -149,6 +149,8 @@ impl ChunkedStreamProxy {
         transport: Arc<dyn StreamHttpTransport>,
     ) -> Result<Self, StreamError> {
         let header_map = build_sanitized_headers(headers)?;
+        let cancel = CancellationToken::new();
+        let prefetch_cancel = cancel.child_token();
         Ok(Self {
             url: Arc::new(RwLock::new(url.into())),
             headers: Arc::new(RwLock::new(header_map)),
@@ -174,7 +176,7 @@ impl ChunkedStreamProxy {
                 .filter(|s| !s.is_empty()),
             loudness: None,
             album_loudness: None,
-            cancel: CancellationToken::new(),
+            cancel,
             transport,
             config: StreamHttpConfig::default(),
             state: Arc::new(Mutex::new(ProxyState {
@@ -182,6 +184,7 @@ impl ChunkedStreamProxy {
                 in_flight: Vec::new(),
                 next_flight_id: 1,
                 last_read_end: None,
+                prefetch_cancel,
             })),
             active_downloads: Arc::new(AtomicUsize::new(0)),
             has_delivered_bytes: Arc::new(AtomicBool::new(false)),
@@ -301,6 +304,9 @@ impl ChunkedStreamProxy {
     /// Binds an external [`CancellationToken`] for upstream lifecycle coordination.
     pub fn with_cancellation_token(mut self, token: CancellationToken) -> Self {
         self.cancel = token;
+        if let Ok(mut st) = self.state.lock() {
+            st.prefetch_cancel = self.cancel.child_token();
+        }
         self
     }
 
@@ -454,6 +460,9 @@ impl ByteStreamSource for ChunkedStreamProxy {
         self.state
             .lock()
             .map(|mut st| {
+                st.prefetch_cancel.cancel();
+                st.prefetch_cancel = self.cancel.child_token();
+                st.in_flight.retain(|f| f.allow_refresh);
                 let keep = st.last_read_end;
                 st.cache.retain_only_covering(keep)
             })

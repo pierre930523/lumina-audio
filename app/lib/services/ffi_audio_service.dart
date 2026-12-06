@@ -199,6 +199,16 @@ class FfiAudioService extends _FfiAudioServiceBase
   }
 
   @override
+  void setOnlineLyricsEnabled(bool enabled) {
+    final wasEnabled = _onlineLyricsEnabled;
+    _onlineLyricsEnabled = enabled;
+    _remoteClient?.setOnlineLyricsEnabled(enabled);
+    if (!wasEnabled && enabled && _state.track != null && _currentLyrics.isEmpty) {
+      _loadLyricsForTrack(_state.track!);
+    }
+  }
+
+  @override
   void setNowPlayingVisible(bool visible) {
     _isNowPlayingVisible = visible;
     _visualizerCoordinator?.setVisible(visible);

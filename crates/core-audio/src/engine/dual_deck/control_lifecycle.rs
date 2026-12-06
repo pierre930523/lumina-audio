@@ -7,7 +7,10 @@ use core_types::DeckState;
 use crate::decoder::pcm::AudioDecoder;
 
 use super::control::DualDeckControl;
-use super::decode_handle::{ActiveOutputProfile, DeckMetadataSnapshot, StandbyWakeState};
+use super::decode_handle::{
+    ActiveOutputProfile, DeckMetadataSnapshot, DeferredStandbySpec, StandbyReclaimOutcome,
+    StandbyWakeState,
+};
 use super::reaper::ThreadReaper;
 
 impl DualDeckControl {
@@ -156,6 +159,72 @@ impl DualDeckControl {
         if let Ok(mut tg) = self.deck_track_meta[i].write() {
             *tg = None;
         }
+    }
+
+    pub(crate) fn set_standby_intent(&self, intent: Option<DeferredStandbySpec>) {
+        if let Ok(mut g) = self.standby_intent.write() {
+            *g = intent;
+        }
+        if let Ok(mut g) = self.deferred_standby.write() {
+            *g = None;
+        }
+    }
+
+    pub(crate) fn clear_deferred_standby(&self) {
+        if let Ok(mut g) = self.standby_intent.write() {
+            *g = None;
+        }
+        if let Ok(mut g) = self.deferred_standby.write() {
+            *g = None;
+        }
+    }
+
+    pub(crate) fn take_deferred_standby(&self) -> Option<DeferredStandbySpec> {
+        self.deferred_standby
+            .write()
+            .ok()
+            .and_then(|mut g| g.take())
+    }
+
+    pub(crate) fn has_reclaimable_standby(&self) -> bool {
+        let sb = self.standby_idx();
+        self.deck_state(sb) != DeckState::Idle
+            && !self.standby_is_mismatch_recovery[sb].load(Ordering::Acquire)
+    }
+
+    /// Releases an idle non-mismatch standby deck (decode thread, ring buffer, and proxy cache)
+    /// while saving its origin/metadata so playback resume can transparently restore Standby.
+    pub(crate) fn reclaim_idle_standby(&self, reaper: &ThreadReaper) -> StandbyReclaimOutcome {
+        let _op_guard = match self.skip_lock.try_lock() {
+            Ok(g) => g,
+            Err(std::sync::TryLockError::WouldBlock) => return StandbyReclaimOutcome::Contended,
+            Err(std::sync::TryLockError::Poisoned(e)) => e.into_inner(),
+        };
+
+        let sb = self.standby_idx();
+        if self.deck_state(sb) == DeckState::Idle
+            || self.standby_is_mismatch_recovery[sb].load(Ordering::Acquire)
+        {
+            return StandbyReclaimOutcome::NotNeeded;
+        }
+
+        let snapshot_spec = self.deck_meta[sb]
+            .read()
+            .ok()
+            .and_then(|mg| {
+                mg.as_ref().map(|snap| DeferredStandbySpec {
+                    origin: snap.origin.clone(),
+                    source_label: snap.source_label.clone(),
+                    track_meta: snap.track_meta.clone(),
+                })
+            })
+            .or_else(|| self.standby_intent.read().ok().and_then(|g| g.clone()));
+
+        if let Ok(mut dg) = self.deferred_standby.write() {
+            *dg = snapshot_spec;
+        }
+        self.cancel_standby_nonblocking(reaper);
+        StandbyReclaimOutcome::Released
     }
 
     pub(crate) fn cancel_standby_nonblocking(&self, reaper: &ThreadReaper) {

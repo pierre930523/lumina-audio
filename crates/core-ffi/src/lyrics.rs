@@ -30,11 +30,13 @@ fn parse_target(target_json: *const c_char) -> Result<LyricsTarget, anyhow::Erro
         Ok(LyricsTarget {
             file_path: Some(s.to_string()),
             track_id: None,
+            ..Default::default()
         })
     } else {
         Ok(LyricsTarget {
             track_id: Some(s.to_string()),
             file_path: None,
+            ..Default::default()
         })
     }
 }

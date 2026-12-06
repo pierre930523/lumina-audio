@@ -6,7 +6,7 @@
 - **Rust Core Workspace** (`Cargo.toml`, Edition `2024`, `v0.2.1`):
   - Six crates: `core-types`, `core-db`, `core-providers`, `core-audio`, `core-server`, `core-ffi`.
   - Key deps: `tokio` (`full`), `sqlx` (`0.8`, SQLite WAL + FTS5), `axum` (`0.8`, REST + WS), `symphonia` (`0.5.4`), `cpal` (`0.18`), `opus2` (bundled/static), `reqwest` (`0.12`, rustls + http2 + stream), `keyring` (`3`), `windows` (`0.62.2` on Windows).
-- **Flutter App** (`app/pubspec.yaml`, `v0.2.6+8`, Dart SDK `^3.14.0`):
+- **Flutter App** (`app/pubspec.yaml`, `v0.2.7+9`, Dart SDK `^3.14.0`):
   - `material_ui`, `ffi: ^2.2.0`, `crypto`, `flutter_lints: ^6.0.0`.
   - **Impeller** rendering engine with custom GLSL fragment shaders (`app/shaders/liquid_glass.frag`, `app/shaders/mesh_fluid_bg.frag`).
 - **Platforms & Verification**:

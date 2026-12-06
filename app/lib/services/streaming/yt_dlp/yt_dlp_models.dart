@@ -13,12 +13,19 @@ enum YtDlpBinarySource {
   final String label;
 }
 
-/// Immutable status snapshot describing detected `yt-dlp`, `deno`, and `ffmpeg`
-/// binaries, update progress, and third-party license file location.
+/// Immutable status snapshot describing detected `yt-dlp` (slim zipapp or exe),
+/// `qjs` / `deno`, and optional `ffmpeg` binaries, update progress, and license path.
 class YtDlpEnvironmentStatus {
   final String? ytDlpPath;
   final YtDlpBinarySource ytDlpSource;
   final String? ytDlpVersion;
+
+  final String? pythonPath;
+  final String? ytDlpZipappPath;
+
+  final String? quickJsPath;
+  final YtDlpBinarySource quickJsSource;
+  final String? quickJsVersion;
 
   final String? denoPath;
   final YtDlpBinarySource denoSource;
@@ -37,6 +44,11 @@ class YtDlpEnvironmentStatus {
     this.ytDlpPath,
     this.ytDlpSource = YtDlpBinarySource.missing,
     this.ytDlpVersion,
+    this.pythonPath,
+    this.ytDlpZipappPath,
+    this.quickJsPath,
+    this.quickJsSource = YtDlpBinarySource.missing,
+    this.quickJsVersion,
     this.denoPath,
     this.denoSource = YtDlpBinarySource.missing,
     this.denoVersion,
@@ -52,8 +64,20 @@ class YtDlpEnvironmentStatus {
   bool get isYtDlpAvailable =>
       ytDlpPath != null && ytDlpSource != YtDlpBinarySource.missing;
 
+  bool get isSlimZipapp =>
+      isYtDlpAvailable &&
+      pythonPath != null &&
+      pythonPath!.isNotEmpty &&
+      ytDlpZipappPath != null &&
+      ytDlpZipappPath!.isNotEmpty;
+
+  bool get isQuickJsAvailable =>
+      quickJsPath != null && quickJsSource != YtDlpBinarySource.missing;
+
   bool get isDenoAvailable =>
       denoPath != null && denoSource != YtDlpBinarySource.missing;
+
+  bool get isJsRuntimeAvailable => isQuickJsAvailable || isDenoAvailable;
 
   bool get isFfmpegAvailable =>
       ffmpegPath != null && ffmpegSource != YtDlpBinarySource.missing;
@@ -64,6 +88,15 @@ class YtDlpEnvironmentStatus {
     YtDlpBinarySource? ytDlpSource,
     String? ytDlpVersion,
     bool clearYtDlpVersion = false,
+    String? pythonPath,
+    bool clearPythonPath = false,
+    String? ytDlpZipappPath,
+    bool clearYtDlpZipappPath = false,
+    String? quickJsPath,
+    bool clearQuickJsPath = false,
+    YtDlpBinarySource? quickJsSource,
+    String? quickJsVersion,
+    bool clearQuickJsVersion = false,
     String? denoPath,
     bool clearDenoPath = false,
     YtDlpBinarySource? denoSource,
@@ -88,6 +121,15 @@ class YtDlpEnvironmentStatus {
       ytDlpVersion: clearYtDlpVersion
           ? null
           : (ytDlpVersion ?? this.ytDlpVersion),
+      pythonPath: clearPythonPath ? null : (pythonPath ?? this.pythonPath),
+      ytDlpZipappPath: clearYtDlpZipappPath
+          ? null
+          : (ytDlpZipappPath ?? this.ytDlpZipappPath),
+      quickJsPath: clearQuickJsPath ? null : (quickJsPath ?? this.quickJsPath),
+      quickJsSource: quickJsSource ?? this.quickJsSource,
+      quickJsVersion: clearQuickJsVersion
+          ? null
+          : (quickJsVersion ?? this.quickJsVersion),
       denoPath: clearDenoPath ? null : (denoPath ?? this.denoPath),
       denoSource: denoSource ?? this.denoSource,
       denoVersion: clearDenoVersion ? null : (denoVersion ?? this.denoVersion),

@@ -225,6 +225,7 @@ impl AudioPlayer {
                 .skip_lock
                 .lock()
                 .unwrap_or_else(|e| e.into_inner());
+            self.inner.dual_deck.clear_deferred_standby();
             self.inner
                 .dual_deck
                 .cancel_standby_nonblocking(&self.inner.reaper);

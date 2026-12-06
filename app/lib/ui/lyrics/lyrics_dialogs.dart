@@ -137,7 +137,7 @@ class _LyricsEmptyState extends StatelessWidget {
               ),
               const SizedBox(height: LuminaTokens.space2xs + 2),
               const Text(
-                '本曲目未內嵌歌詞，亦無同名 .lrc 歌詞檔',
+                '本曲目無本機歌詞，且線上歌詞庫（LRCLIB）查無結果',
                 textAlign: TextAlign.center,
                 style: TextStyle(
                   color: LuminaTokens.glassTextSecondary,

@@ -37,9 +37,12 @@ pub use process_guard::{
 };
 pub use providers::{
     AppleMusicConfig, AppleMusicCredentialRefresher, AppleMusicCredentials, AppleMusicProvider,
-    DEFAULT_APPLE_MUSIC_BASE_URL, DEFAULT_APPLE_MUSIC_STOREFRONT, DeezerMediaProvider,
-    GuardedProcessRunner, QobuzMediaProvider, TidalMediaProvider, YtDlpCommandRunner,
-    YtMusicAuthUpdate, YtMusicConfig, YtMusicCredentialRefresher, YtMusicProvider,
+    DEFAULT_APPLE_MUSIC_BASE_URL, DEFAULT_APPLE_MUSIC_STOREFRONT, DEFAULT_INNERTUBE_BASE_URL,
+    DeezerMediaProvider, GuardedProcessRunner, InnerTubeClient, QobuzMediaProvider,
+    ResolvedJsRuntime, ResolvedYtDlpRuntime, TidalMediaProvider, YtDlpCommandRunner,
+    YtMusicAuthUpdate, YtMusicConfig, YtMusicCookieAuth, YtMusicCredentialRefresher,
+    YtMusicProvider, compute_sapisid_hash, extract_sapisid_from_cookie_header, load_cookie_auth,
+    parse_netscape_cookies_content, resolve_js_runtime, resolve_yt_dlp_runtime,
 };
 pub use resilience::{
     RetryPolicy, SingleFlightRefreshGate, execute_with_retry, parse_retry_after,

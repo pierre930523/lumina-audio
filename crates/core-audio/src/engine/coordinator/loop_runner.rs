@@ -273,6 +273,10 @@ pub(crate) fn coordinator_loop(
                 if let Ok(mut af) = st.inner.active_fade.write() {
                     *af = None;
                 }
+                st.inner.dual_deck.clear_inboxes_for_deck(0);
+                st.inner.dual_deck.clear_inboxes_for_deck(1);
+                st.inner.dual_deck.drain_retired_payloads();
+                crate::streaming::drop_idle_http_connections();
             }
             PlayerCommand::SeekMs { was_ended } => handle_seek_ms(&mut st, was_ended),
             PlayerCommand::RetireDeck { deck_idx, .. } => handle_retire_deck(&mut st, deck_idx),

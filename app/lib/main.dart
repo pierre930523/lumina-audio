@@ -109,8 +109,8 @@ class UiScaleScope extends InheritedWidget {
 
 void _configureImageCache() {
   final imageCache = PaintingBinding.instance.imageCache;
-  imageCache.maximumSize = 500;
-  imageCache.maximumSizeBytes = 256 << 20;
+  imageCache.maximumSize = 180;
+  imageCache.maximumSizeBytes = 80 << 20;
 }
 
 void main() {

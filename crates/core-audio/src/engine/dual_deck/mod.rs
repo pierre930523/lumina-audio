@@ -15,8 +15,8 @@ mod wire_transitions;
 
 pub(crate) use control::DualDeckControl;
 pub(crate) use decode_handle::{
-    ActiveOutputProfile, DeckDecodeHandle, DeckMetadataSnapshot, RtPcmInboxPayload,
-    RtWireInboxPayload, StandbyWakeState,
+    ActiveOutputProfile, DeckDecodeHandle, DeckMetadataSnapshot, DeferredStandbySpec,
+    RtPcmInboxPayload, RtWireInboxPayload, StandbyReclaimOutcome, StandbyWakeState,
 };
 pub(crate) use pcm_feeder::{DualDeckPcmFeeder, PcmRenderOutcome};
 pub(crate) use reaper::{DecodeThreadGuard, ThreadReaper};

@@ -104,6 +104,12 @@ impl DualDeckPcmFeeder {
                     self.buffering_gate = wm > 0;
                     self.fade.reset_for_play_start();
                 }
+            } else if i != cur
+                && !self.slot_ptrs[i].is_null()
+                && unsafe { (*self.slot_ptrs[i]).deck_gen } != self.dual.deck_gen_for(i)
+            {
+                let old = std::mem::replace(&mut self.slot_ptrs[i], null_mut());
+                self.dual.retire_pcm_ptr(old);
             }
         }
     }

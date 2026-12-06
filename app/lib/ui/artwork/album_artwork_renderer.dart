@@ -66,9 +66,13 @@ extension _AlbumArtworkRenderer on _AlbumArtworkViewState {
         (widget.uiScale == null && UiScaleScope.isAppliedToMediaQuery(context))
             ? 1.0
             : (widget.uiScale ?? UiScaleScope.maybeOf(context));
-    final int? targetCacheWidth = widget.fullResolution
+    final int? decodeMaxWidth =
+        widget.maxCacheWidth ?? (widget.fullResolution ? null : 2048);
+    final int? targetCacheWidth = decodeMaxWidth == null
         ? null
-        : (widget.size * dpr * effectiveScale).ceil().clamp(128, 2048);
+        : (widget.size * dpr * effectiveScale)
+              .ceil()
+              .clamp(128, decodeMaxWidth < 128 ? 128 : decodeMaxWidth);
 
     final artworkTrackKey =
         widget.track?.responsiveArtworkKey ?? widget.album?.id ?? 'none';

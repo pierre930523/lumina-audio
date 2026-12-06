@@ -213,6 +213,7 @@ class _HomeScreenState extends State<HomeScreen>
 
   bool _isStartupRestoring = true;
   bool _isHiddenToTray = false;
+  bool _didTrimImageCacheForBackground = false;
   bool _isExiting = false;
   PlaybackStatus? _lastPersistedStatus;
   String? _lastPersistedTrackId;
@@ -315,6 +316,10 @@ class _HomeScreenState extends State<HomeScreen>
     super.didChangeAppLifecycleState(state);
     if (state == AppLifecycleState.resumed) {
       _handleWindowRestoredOrFocused();
+    } else if ((state == AppLifecycleState.hidden ||
+            state == AppLifecycleState.paused) &&
+        !_isHiddenToTray) {
+      _trimImageCacheForBackground();
     }
   }
 

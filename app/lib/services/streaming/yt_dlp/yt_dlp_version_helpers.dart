@@ -114,6 +114,14 @@ String? _parseDenoVersionOutputImpl(String output) {
   return first;
 }
 
+String? _parseQuickJsVersionOutputImpl(String output) {
+  final first = _firstNonEmptyLine(output);
+  if (first == null) return null;
+  final match = RegExp(r'([0-9]+(?:\.[0-9]+)+[^\s()]*)').firstMatch(first);
+  if (match != null) return match.group(1);
+  return first;
+}
+
 String? _parseFfmpegVersionOutputImpl(String output) {
   final first = _firstNonEmptyLine(output);
   if (first == null) return null;

@@ -2,7 +2,7 @@ part of '../server_audio_service.dart';
 
 mixin _ServerWsEventsMixin on _ServerAudioServiceBase {
   Future<void> _refreshLyricsForTrack(TrackInfo track) async {
-    await _fetchLyrics(track.id, path: track.filePath);
+    await _fetchLyrics(track.id, path: track.filePath, track: track);
     if (_disposed) return;
     if (_state.track?.id == track.id && !_stateController.isClosed) {
       _stateController.add(_state);

@@ -142,26 +142,42 @@ else()
     "(target machines otherwise require Microsoft Visual C++ 2015-2022 Redistributable x64).")
 endif()
 
-# === Vendored Windows Runtime Binaries (yt-dlp, deno, ffmpeg) & Third-Party Licenses ===
+# === Vendored Windows Runtime Binaries (slim python+pyz / yt-dlp, qjs / deno, optional ffmpeg) & Third-Party Licenses ===
 # Populated by `scripts/prepare_release_deps.ps1`. Uses OPTIONAL installs so Debug builds
 # never fail when binaries have not yet been downloaded, while emitting clear warnings.
 set(LUMINA_VENDOR_BIN_DIR "${CMAKE_CURRENT_SOURCE_DIR}/vendor/bin")
-set(LUMINA_VENDOR_EXECUTABLES
+set(LUMINA_VENDOR_FILES
+  "yt-dlp-youtube.pyz"
+  "qjs.exe"
   "yt-dlp.exe"
   "deno.exe"
   "ffmpeg.exe"
 )
-set(LUMINA_VENDOR_MISSING "")
-foreach(_lumina_exe IN LISTS LUMINA_VENDOR_EXECUTABLES)
-  set(_lumina_exe_path "${LUMINA_VENDOR_BIN_DIR}/${_lumina_exe}")
-  if(NOT EXISTS "${_lumina_exe_path}")
-    list(APPEND LUMINA_VENDOR_MISSING "${_lumina_exe}")
-  endif()
-  install(FILES "${_lumina_exe_path}"
+foreach(_lumina_file IN LISTS LUMINA_VENDOR_FILES)
+  install(FILES "${LUMINA_VENDOR_BIN_DIR}/${_lumina_file}"
     DESTINATION "${INSTALL_BUNDLE_LIB_DIR}/bin"
     OPTIONAL
     COMPONENT Runtime)
 endforeach()
+
+if(EXISTS "${LUMINA_VENDOR_BIN_DIR}/python")
+  install(DIRECTORY "${LUMINA_VENDOR_BIN_DIR}/python"
+    DESTINATION "${INSTALL_BUNDLE_LIB_DIR}/bin"
+    OPTIONAL
+    COMPONENT Runtime)
+endif()
+
+set(LUMINA_VENDOR_MISSING "")
+set(_has_slim_ytdlp FALSE)
+if(EXISTS "${LUMINA_VENDOR_BIN_DIR}/python/python.exe" AND EXISTS "${LUMINA_VENDOR_BIN_DIR}/yt-dlp-youtube.pyz")
+  set(_has_slim_ytdlp TRUE)
+endif()
+if(NOT _has_slim_ytdlp AND NOT EXISTS "${LUMINA_VENDOR_BIN_DIR}/yt-dlp.exe")
+  list(APPEND LUMINA_VENDOR_MISSING "python/python.exe+yt-dlp-youtube.pyz (or yt-dlp.exe)")
+endif()
+if(NOT EXISTS "${LUMINA_VENDOR_BIN_DIR}/qjs.exe" AND NOT EXISTS "${LUMINA_VENDOR_BIN_DIR}/deno.exe")
+  list(APPEND LUMINA_VENDOR_MISSING "qjs.exe (or deno.exe)")
+endif()
 
 set(LUMINA_THIRD_PARTY_LICENSES "${LUMINA_VENDOR_BIN_DIR}/THIRD_PARTY_LICENSES.txt")
 if(NOT EXISTS "${LUMINA_THIRD_PARTY_LICENSES}")
@@ -184,11 +200,19 @@ endif()
 install(CODE "
   if(\"\${CMAKE_INSTALL_CONFIG_NAME}\" STREQUAL \"Release\")
     set(_lumina_missing_release \"\")
-    foreach(_lumina_rel_file IN ITEMS \"bin/yt-dlp.exe\" \"bin/deno.exe\" \"bin/ffmpeg.exe\" \"THIRD_PARTY_LICENSES.txt\")
-      if(NOT EXISTS \"${INSTALL_BUNDLE_LIB_DIR}/\${_lumina_rel_file}\")
-        list(APPEND _lumina_missing_release \"\${_lumina_rel_file}\")
-      endif()
-    endforeach()
+    set(_rel_has_slim FALSE)
+    if(EXISTS \"${INSTALL_BUNDLE_LIB_DIR}/bin/python/python.exe\" AND EXISTS \"${INSTALL_BUNDLE_LIB_DIR}/bin/yt-dlp-youtube.pyz\")
+      set(_rel_has_slim TRUE)
+    endif()
+    if(NOT _rel_has_slim AND NOT EXISTS \"${INSTALL_BUNDLE_LIB_DIR}/bin/yt-dlp.exe\")
+      list(APPEND _lumina_missing_release \"bin/python/python.exe+bin/yt-dlp-youtube.pyz (or bin/yt-dlp.exe)\")
+    endif()
+    if(NOT EXISTS \"${INSTALL_BUNDLE_LIB_DIR}/bin/qjs.exe\" AND NOT EXISTS \"${INSTALL_BUNDLE_LIB_DIR}/bin/deno.exe\")
+      list(APPEND _lumina_missing_release \"bin/qjs.exe (or bin/deno.exe)\")
+    endif()
+    if(NOT EXISTS \"${INSTALL_BUNDLE_LIB_DIR}/THIRD_PARTY_LICENSES.txt\")
+      list(APPEND _lumina_missing_release \"THIRD_PARTY_LICENSES.txt\")
+    endif()
     if(_lumina_missing_release)
       string(JOIN \", \" _lumina_missing_release_str \${_lumina_missing_release})
       message(WARNING

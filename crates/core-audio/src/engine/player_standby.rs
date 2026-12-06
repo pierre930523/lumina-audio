@@ -13,7 +13,9 @@ use tokio_util::sync::CancellationToken;
 use crate::decoder::source_opener::source_spec_default_label;
 use crate::engine::coordinator::PlayerCommand;
 use crate::engine::dsp_helpers::position_ms_from_inner;
-use crate::engine::dual_deck::{DeckDecodeHandle, DecodeThreadGuard, StandbyWakeState};
+use crate::engine::dual_deck::{
+    DeckDecodeHandle, DecodeThreadGuard, DeferredStandbySpec, StandbyWakeState,
+};
 use crate::engine::session::run_standby_deck_worker;
 use crate::engine::{AudioPlayer, PlayerOrigin};
 use crate::error::{BackendError, CoreAudioError};
@@ -256,6 +258,17 @@ impl AudioPlayer {
         self.inner
             .dual_deck
             .cancel_and_retire_deck(sb, &self.inner.reaper);
+        if !is_mismatch_recovery {
+            self.inner
+                .dual_deck
+                .set_standby_intent(Some(DeferredStandbySpec {
+                    origin: origin.clone(),
+                    source_label: label.clone(),
+                    track_meta: track_meta.clone(),
+                }));
+        } else if let Ok(mut g) = self.inner.dual_deck.deferred_standby.write() {
+            *g = None;
+        }
 
         let deck_gen = self.inner.dual_deck.alloc_deck_gen(sb);
         self.inner.dual_deck.deck_states[sb].store(DeckState::Resolving as u8, Ordering::SeqCst);
@@ -312,6 +325,7 @@ impl AudioPlayer {
                 )
             })
             .map_err(|e| {
+                self.inner.dual_deck.clear_deferred_standby();
                 self.inner.dual_deck.deck_states[sb].store(DeckState::Idle as u8, Ordering::SeqCst);
                 self.inner.dual_deck.set_deck_key(sb, None);
                 self.inner.dual_deck.set_deck_track_meta(sb, None);

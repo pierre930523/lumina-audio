@@ -90,6 +90,7 @@ impl AudioPlayer {
             self.inner
                 .has_queued_next_spec
                 .store(false, Ordering::SeqCst);
+            self.inner.dual_deck.clear_deferred_standby();
 
             // Transition any live output stream into silent keep-alive BEFORE bumping
             // `current_session_id` so matching formats can hot-swap without hardware teardown.

@@ -166,6 +166,9 @@ mixin _MockMediaAndDspMixin on _MockAudioServiceBase {
   }
 
   @override
+  void setOnlineLyricsEnabled(bool enabled) {}
+
+  @override
   Future<void> toggleDspBypass() async {
     if (_strictBitPerfect) {
       _dspBypassed = true;

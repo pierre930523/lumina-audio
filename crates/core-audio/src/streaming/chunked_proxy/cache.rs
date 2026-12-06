@@ -4,6 +4,7 @@ use std::sync::{Arc, Mutex};
 
 use bytes::Bytes;
 use tokio::sync::watch;
+use tokio_util::sync::CancellationToken;
 
 use super::super::StreamError;
 
@@ -144,6 +145,7 @@ impl RangeLruCache {
             self.lru.clear();
             self.total_bytes = 0;
         }
+        self.lru.shrink_to_fit();
         before.saturating_sub(self.total_bytes)
     }
 }
@@ -161,6 +163,7 @@ pub(super) struct ProxyState {
     pub(super) in_flight: Vec<InFlightRange>,
     pub(super) next_flight_id: u64,
     pub(super) last_read_end: Option<u64>,
+    pub(super) prefetch_cancel: CancellationToken,
 }
 
 pub(super) struct ChunkFlightCleanup {

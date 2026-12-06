@@ -219,7 +219,7 @@ mixin _ServerPlaybackMixin on _ServerAudioServiceBase {
       return;
     }
     if (track != null) {
-      unawaited(_fetchLyrics(track.id, path: track.filePath));
+      unawaited(_fetchLyrics(track.id, path: track.filePath, track: track));
     }
     _state = _state.copyWith(
       status: PlaybackStatus.playing,

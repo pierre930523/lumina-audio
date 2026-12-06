@@ -16,6 +16,7 @@ async fn test_empty_state_when_no_lyrics() {
     let target = LyricsTarget {
         track_id: None,
         file_path: Some(audio_path.to_str().unwrap().to_string()),
+        ..Default::default()
     };
 
     let result = LyricsManager::get_lyrics(&target, Some(&pool)).await;
@@ -152,6 +153,7 @@ async fn test_priority_chain_and_user_override() {
     let target = LyricsTarget {
         track_id: None,
         file_path: Some(song_path.to_str().unwrap().to_string()),
+        ..Default::default()
     };
 
     // 1. Initially, Sidecar LRC should win over Sidecar TXT

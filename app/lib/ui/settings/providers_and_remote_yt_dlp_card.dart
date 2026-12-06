@@ -6,25 +6,39 @@ extension _ProvidersAndRemoteYtDlpExt on _ProvidersAndRemotePanelState {
       listenable: _ytDlpService,
       builder: (context, _) {
         final env = _ytDlpService.status;
-        final ytDlpSummary = env.isYtDlpAvailable
+        final baseYtDlpSummary = env.isYtDlpAvailable
             ? (env.ytDlpVersion != null && env.ytDlpVersion!.isNotEmpty
                   ? '${env.ytDlpSource.label} · ${env.ytDlpVersion}'
                   : env.ytDlpSource.label)
             : env.ytDlpSource.label;
+        final ytDlpSummary = env.isSlimZipapp
+            ? '$baseYtDlpSummary (精簡版)'
+            : baseYtDlpSummary;
 
-        final String denoSummary;
-        if (env.isDenoAvailable) {
-          final ver = env.denoVersion?.trim();
-          if (ver != null && ver.isNotEmpty) {
-            final prefixed = ver.startsWith('v') || ver.startsWith('V')
-                ? ver
-                : 'v$ver';
-            denoSummary = '已就緒 ($prefixed)';
-          } else {
-            denoSummary = '已就緒';
-          }
+        final String jsLabel;
+        final String jsSummary;
+        final bool jsReady;
+        final String? jsTooltip;
+        if (env.isQuickJsAvailable) {
+          jsLabel = 'QuickJS 執行時期';
+          final ver = env.quickJsVersion?.trim();
+          jsSummary = (ver != null && ver.isNotEmpty)
+              ? '已就緒 (${ver.startsWith('v') || ver.startsWith('V') ? ver : 'v$ver'})'
+              : '已就緒';
+          jsReady = true;
+          jsTooltip = env.quickJsPath;
         } else {
-          denoSummary = '未偵測到';
+          jsLabel = 'Deno 執行時期';
+          jsReady = env.isDenoAvailable;
+          jsTooltip = env.denoPath;
+          if (env.isDenoAvailable) {
+            final ver = env.denoVersion?.trim();
+            jsSummary = (ver != null && ver.isNotEmpty)
+                ? '已就緒 (${ver.startsWith('v') || ver.startsWith('V') ? ver : 'v$ver'})'
+                : '已就緒';
+          } else {
+            jsSummary = '未偵測到';
+          }
         }
 
         final ffmpegSummary = env.isFfmpegAvailable ? '已就緒' : '未偵測到';
@@ -54,10 +68,10 @@ extension _ProvidersAndRemoteYtDlpExt on _ProvidersAndRemotePanelState {
             const Divider(color: LuminaTokens.glassCardDivider, height: 1),
             _buildEngineStatusRow(
               key: const Key('deno_status_row'),
-              label: 'Deno 執行時期',
-              value: denoSummary,
-              isReady: env.isDenoAvailable,
-              tooltip: env.denoPath,
+              label: jsLabel,
+              value: jsSummary,
+              isReady: jsReady,
+              tooltip: jsTooltip,
             ),
             const Divider(color: LuminaTokens.glassCardDivider, height: 1),
             _buildEngineStatusRow(

@@ -102,7 +102,11 @@ impl ChunkedStreamProxy {
         let rt = streaming_runtime()?;
         let transport = Arc::clone(&self.transport);
         let config = self.config;
-        let cancel = self.cancel.clone();
+        let cancel = if allow_refresh {
+            self.cancel.clone()
+        } else {
+            st.prefetch_cancel.clone()
+        };
         let state = Arc::clone(&self.state);
         let active_downloads = Arc::clone(&self.active_downloads);
         let refresh_ctx = self.refresh_context();
@@ -140,7 +144,9 @@ impl ChunkedStreamProxy {
                         fetched.raw_downloaded_bytes,
                         fetch_started.elapsed(),
                     );
-                    if let Ok(mut st) = state.lock() {
+                    if !cancel.is_cancelled()
+                        && let Ok(mut st) = state.lock()
+                    {
                         if let Some(full_body) = fetched.full_body_200 {
                             let cap = st.cache.max_bytes;
                             if full_body.len() <= cap {
@@ -247,6 +253,12 @@ impl ChunkedStreamProxy {
                 Err(StreamError::HttpStatus(403 | 410)) if joined_bg_prefetch => {
                     // Background read-ahead silently aborted on 403/410 without consuming retries;
                     // escalate into a foreground fetch that executes in-place 403/410 self-healing.
+                    continue;
+                }
+                Err(StreamError::Cancelled)
+                    if joined_bg_prefetch && !self.cancel.is_cancelled() =>
+                {
+                    // Background prefetch cancelled by idle memory reclaim; retry as foreground fetch.
                     continue;
                 }
                 Err(err) => return Err(err),

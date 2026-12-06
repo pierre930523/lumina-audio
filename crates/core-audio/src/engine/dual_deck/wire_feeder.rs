@@ -165,6 +165,12 @@ impl DualDeckWireFeeder {
                     self.crossfade_active = false;
                     swapped_active_wm = Some(wm);
                 }
+            } else if i != cur
+                && !self.slot_ptrs[i].is_null()
+                && unsafe { (*self.slot_ptrs[i]).deck_gen } != self.dual.deck_gen_for(i)
+            {
+                let old = std::mem::replace(&mut self.slot_ptrs[i], null_mut());
+                self.dual.retire_wire_ptr(old);
             }
         }
         swapped_active_wm

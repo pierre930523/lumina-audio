@@ -33,6 +33,7 @@ class AlbumArtworkView extends StatefulWidget {
   final int revision;
   final bool fullResolution;
   final int? coverTargetSize;
+  final int? maxCacheWidth;
   final bool circular;
   final bool frameless;
   final double? uiScale;
@@ -54,6 +55,7 @@ class AlbumArtworkView extends StatefulWidget {
     this.revision = 0,
     this.fullResolution = true,
     this.coverTargetSize,
+    this.maxCacheWidth,
     this.circular = false,
     this.frameless = false,
     this.uiScale,

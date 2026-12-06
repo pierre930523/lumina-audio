@@ -95,6 +95,9 @@ extension _LyricsScrollSyncExt on _LyricsViewState {
     bool animate = true,
     bool isRefinement = false,
   }) {
+    if (!isRefinement) {
+      _refinementTimer?.cancel();
+    }
     if (!widget.isTransitionSettled || _userIsScrolling) return;
     if (!_scrollController.hasClients || widget.lyrics.isEmpty) return;
     if (index < 0 || index >= widget.lyrics.length) return;
@@ -116,7 +119,7 @@ extension _LyricsScrollSyncExt on _LyricsViewState {
         0.0,
         _scrollController.position.maxScrollExtent,
       );
-      if ((targetOffset - _scrollController.offset).abs() > 0.01) {
+      if ((targetOffset - _scrollController.offset).abs() > 0.5) {
         if (animate) {
           _scrollController.animateTo(
             targetOffset,
@@ -127,14 +130,11 @@ extension _LyricsScrollSyncExt on _LyricsViewState {
           _scrollController.jumpTo(targetOffset);
         }
       }
-      if (animate && !isRefinement) {
-        _scheduleRefinementPass(index);
-      }
       return;
     }
 
     // Fallback if unrendered: jump to approximate offset, and refine post-frame
-    final estimatedLineHeight = 56.0 * _fontScale;
+    final estimatedLineHeight = 60.0 * _fontScale;
     final estimatedOffset = (index * estimatedLineHeight).clamp(
       0.0,
       _scrollController.position.maxScrollExtent,

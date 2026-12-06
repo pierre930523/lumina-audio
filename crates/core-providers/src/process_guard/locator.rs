@@ -9,6 +9,9 @@ const MAX_VENDOR_PARENT_DEPTH: usize = 6;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum BinaryKind {
     YtDlp,
+    YtDlpZipapp,
+    Python,
+    QuickJs,
     Ffmpeg,
     Deno,
 }
@@ -18,6 +21,9 @@ impl BinaryKind {
     pub fn base_name(self) -> &'static str {
         match self {
             Self::YtDlp => "yt-dlp",
+            Self::YtDlpZipapp => "yt-dlp-youtube.pyz",
+            Self::Python => "python",
+            Self::QuickJs => "qjs",
             Self::Ffmpeg => "ffmpeg",
             Self::Deno => "deno",
         }
@@ -29,13 +35,19 @@ impl BinaryKind {
         {
             match self {
                 Self::YtDlp => "yt-dlp.exe",
+                Self::YtDlpZipapp => "yt-dlp-youtube.pyz",
+                Self::Python => "python.exe",
+                Self::QuickJs => "qjs.exe",
                 Self::Ffmpeg => "ffmpeg.exe",
                 Self::Deno => "deno.exe",
             }
         }
         #[cfg(not(target_os = "windows"))]
         {
-            self.base_name()
+            match self {
+                Self::Python => "python3",
+                _ => self.base_name(),
+            }
         }
     }
 
@@ -43,9 +55,23 @@ impl BinaryKind {
     pub fn env_var(self) -> &'static str {
         match self {
             Self::YtDlp => "LUMINA_YT_DLP_PATH",
+            Self::YtDlpZipapp => "LUMINA_YT_DLP_PYZ_PATH",
+            Self::Python => "LUMINA_PYTHON_PATH",
+            Self::QuickJs => "LUMINA_QUICKJS_PATH",
             Self::Ffmpeg => "LUMINA_FFMPEG_PATH",
             Self::Deno => "LUMINA_DENO_PATH",
         }
+    }
+
+    fn search_subdirs(self) -> &'static [&'static str] {
+        match self {
+            Self::Python => &["python", "python-embed"],
+            _ => &[],
+        }
+    }
+
+    fn use_pathext(self) -> bool {
+        !matches!(self, Self::YtDlpZipapp)
     }
 }
 
@@ -69,6 +95,9 @@ impl fmt::Display for BinaryKind {
 #[derive(Debug, Clone)]
 pub struct BinaryLocator {
     pub yt_dlp_override: Option<PathBuf>,
+    pub yt_dlp_zipapp_override: Option<PathBuf>,
+    pub python_override: Option<PathBuf>,
+    pub quickjs_override: Option<PathBuf>,
     pub ffmpeg_override: Option<PathBuf>,
     pub deno_override: Option<PathBuf>,
     pub extra_search_dirs: Vec<PathBuf>,
@@ -85,6 +114,9 @@ impl BinaryLocator {
     pub fn new() -> Self {
         Self {
             yt_dlp_override: None,
+            yt_dlp_zipapp_override: None,
+            python_override: None,
+            quickjs_override: None,
             ffmpeg_override: None,
             deno_override: None,
             extra_search_dirs: Vec::new(),
@@ -96,6 +128,9 @@ impl BinaryLocator {
         let path = Some(path.into());
         match kind {
             BinaryKind::YtDlp => self.yt_dlp_override = path,
+            BinaryKind::YtDlpZipapp => self.yt_dlp_zipapp_override = path,
+            BinaryKind::Python => self.python_override = path,
+            BinaryKind::QuickJs => self.quickjs_override = path,
             BinaryKind::Ffmpeg => self.ffmpeg_override = path,
             BinaryKind::Deno => self.deno_override = path,
         }
@@ -117,6 +152,9 @@ impl BinaryLocator {
     pub fn resolve(&self, kind: BinaryKind) -> Result<PathBuf, ProviderError> {
         let explicit = match kind {
             BinaryKind::YtDlp => self.yt_dlp_override.as_deref(),
+            BinaryKind::YtDlpZipapp => self.yt_dlp_zipapp_override.as_deref(),
+            BinaryKind::Python => self.python_override.as_deref(),
+            BinaryKind::QuickJs => self.quickjs_override.as_deref(),
             BinaryKind::Ffmpeg => self.ffmpeg_override.as_deref(),
             BinaryKind::Deno => self.deno_override.as_deref(),
         };
@@ -125,6 +163,8 @@ impl BinaryLocator {
             kind.executable_name(),
             explicit,
             Some(kind.env_var()),
+            kind.search_subdirs(),
+            kind.use_pathext(),
         )
     }
 
@@ -143,7 +183,7 @@ impl BinaryLocator {
         #[cfg(not(target_os = "windows"))]
         let exe_name = base_name.to_string();
 
-        self.resolve_internal(base_name, &exe_name, None, env_var)
+        self.resolve_internal(base_name, &exe_name, None, env_var, &[], true)
     }
 
     fn resolve_internal(
@@ -152,12 +192,14 @@ impl BinaryLocator {
         exe_name: &str,
         explicit_override: Option<&Path>,
         env_var: Option<&str>,
+        subdirs: &[&str],
+        use_pathext: bool,
     ) -> Result<PathBuf, ProviderError> {
         let mut searched = Vec::new();
 
         // 1a. Explicit override path in locator config.
         if let Some(override_path) = explicit_override {
-            if let Some(found) = check_candidate(override_path, exe_name, &mut searched) {
+            if let Some(found) = check_candidate(override_path, exe_name, subdirs, &mut searched) {
                 return Ok(found);
             }
         }
@@ -167,7 +209,9 @@ impl BinaryLocator {
             if let Some(val) = std::env::var_os(var) {
                 if !val.is_empty() {
                     let env_path = PathBuf::from(val);
-                    if let Some(found) = check_candidate(&env_path, exe_name, &mut searched) {
+                    if let Some(found) =
+                        check_candidate(&env_path, exe_name, subdirs, &mut searched)
+                    {
                         return Ok(found);
                     }
                 }
@@ -176,9 +220,8 @@ impl BinaryLocator {
 
         // 1c. Extra caller-provided search directories.
         for dir in &self.extra_search_dirs {
-            let candidate = dir.join(exe_name);
-            if check_file(&candidate, &mut searched) {
-                return Ok(candidate);
+            if let Some(found) = check_dir(dir, exe_name, subdirs, &mut searched) {
+                return Ok(found);
             }
         }
 
@@ -194,18 +237,17 @@ impl BinaryLocator {
 
         // 2. User-updated directory.
         if let Some(user_bin_dir) = user_updated_bin_dir() {
-            let candidate = user_bin_dir.join(exe_name);
-            if check_file(&candidate, &mut searched) {
-                return Ok(candidate);
+            if let Some(found) = check_dir(&user_bin_dir, exe_name, subdirs, &mut searched) {
+                return Ok(found);
             }
         }
 
         // 3. Bundled directory relative to current_exe().
         if let Ok(exe_path) = std::env::current_exe() {
             if let Some(exe_dir) = exe_path.parent() {
-                let bundled = exe_dir.join("bin").join(exe_name);
-                if check_file(&bundled, &mut searched) {
-                    return Ok(bundled);
+                let bundled = exe_dir.join("bin");
+                if let Some(found) = check_dir(&bundled, exe_name, subdirs, &mut searched) {
+                    return Ok(found);
                 }
 
                 for ancestor in exe_dir.ancestors().take(MAX_VENDOR_PARENT_DEPTH + 1) {
@@ -213,26 +255,21 @@ impl BinaryLocator {
                         .join("app")
                         .join("windows")
                         .join("vendor")
-                        .join("bin")
-                        .join(exe_name);
-                    if check_file(&app_vendor, &mut searched) {
-                        return Ok(app_vendor);
+                        .join("bin");
+                    if let Some(found) = check_dir(&app_vendor, exe_name, subdirs, &mut searched) {
+                        return Ok(found);
                     }
 
-                    let win_vendor = ancestor
-                        .join("windows")
-                        .join("vendor")
-                        .join("bin")
-                        .join(exe_name);
-                    if check_file(&win_vendor, &mut searched) {
-                        return Ok(win_vendor);
+                    let win_vendor = ancestor.join("windows").join("vendor").join("bin");
+                    if let Some(found) = check_dir(&win_vendor, exe_name, subdirs, &mut searched) {
+                        return Ok(found);
                     }
                 }
             }
         }
 
         // 4. System PATH fallback.
-        if let Some(found) = search_system_path(base_name, exe_name) {
+        if let Some(found) = search_system_path(base_name, exe_name, use_pathext) {
             return Ok(found);
         }
         searched.push(format!("PATH ({exe_name})"));
@@ -244,19 +281,38 @@ impl BinaryLocator {
     }
 }
 
-fn check_candidate(path: &Path, exe_name: &str, searched: &mut Vec<String>) -> Option<PathBuf> {
+fn check_candidate(
+    path: &Path,
+    exe_name: &str,
+    subdirs: &[&str],
+    searched: &mut Vec<String>,
+) -> Option<PathBuf> {
     if path.is_file() {
         return Some(path.to_path_buf());
     }
     if path.is_dir() {
-        let nested = path.join(exe_name);
-        if nested.is_file() {
-            return Some(nested);
-        }
-        searched.push(nested.display().to_string());
-        return None;
+        return check_dir(path, exe_name, subdirs, searched);
     }
     searched.push(path.display().to_string());
+    None
+}
+
+fn check_dir(
+    dir: &Path,
+    exe_name: &str,
+    subdirs: &[&str],
+    searched: &mut Vec<String>,
+) -> Option<PathBuf> {
+    for sub in subdirs {
+        let nested = dir.join(sub).join(exe_name);
+        if check_file(&nested, searched) {
+            return Some(nested);
+        }
+    }
+    let direct = dir.join(exe_name);
+    if check_file(&direct, searched) {
+        return Some(direct);
+    }
     None
 }
 
@@ -293,16 +349,22 @@ fn user_updated_bin_dir() -> Option<PathBuf> {
     }
 }
 
-fn search_system_path(base_name: &str, exe_name: &str) -> Option<PathBuf> {
+fn search_system_path(base_name: &str, exe_name: &str, use_pathext: bool) -> Option<PathBuf> {
     let path_var = std::env::var_os("PATH")?;
 
     #[cfg(target_os = "windows")]
-    let pathext: Vec<String> = std::env::var("PATHEXT")
-        .unwrap_or_else(|_| ".COM;.EXE;.BAT;.CMD".to_string())
-        .split(';')
-        .filter(|ext| !ext.is_empty())
-        .map(|ext| ext.to_ascii_lowercase())
-        .collect();
+    let pathext: Vec<String> = if use_pathext {
+        std::env::var("PATHEXT")
+            .unwrap_or_else(|_| ".COM;.EXE;.BAT;.CMD".to_string())
+            .split(';')
+            .filter(|ext| !ext.is_empty())
+            .map(|ext| ext.to_ascii_lowercase())
+            .collect()
+    } else {
+        Vec::new()
+    };
+    #[cfg(not(target_os = "windows"))]
+    let _ = use_pathext;
 
     for dir in std::env::split_paths(&path_var) {
         if dir.as_os_str().is_empty() {

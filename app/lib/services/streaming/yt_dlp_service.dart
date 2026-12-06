@@ -15,17 +15,22 @@ part 'yt_dlp/yt_dlp_json_parser.dart';
 part 'yt_dlp/yt_dlp_models.dart';
 part 'yt_dlp/yt_dlp_process_handles.dart';
 part 'yt_dlp/yt_dlp_resolver_ext.dart';
+part 'yt_dlp/yt_dlp_slim_runtime_ext.dart';
 part 'yt_dlp/yt_dlp_updater_ext.dart';
 part 'yt_dlp/yt_dlp_version_helpers.dart';
 
-/// Manages bundled & user-updated `yt-dlp`, `deno`, and `ffmpeg` binaries,
-/// permission-safe atomic in-app updates, non-blocking YouTube stream resolution
-/// with instant cancellation on track switches, TTL caching, background preload,
-/// and lossless WAV fallback transcoding via [FfmpegAudioProxy].
+/// Manages bundled & user-updated `yt-dlp` (slim zipapp or standalone exe),
+/// `qjs` / `deno`, and optional `ffmpeg` binaries, permission-safe atomic in-app
+/// updates, non-blocking YouTube stream resolution with instant cancellation on
+/// track switches, TTL caching, background preload, and lossless WAV fallback
+/// transcoding via [FfmpegAudioProxy].
 class YtDlpService extends ChangeNotifier {
   static final YtDlpService instance = YtDlpService();
 
   static const String ytDlpBinaryName = 'yt-dlp.exe';
+  static const String ytDlpZipappName = 'yt-dlp-youtube.pyz';
+  static const String pythonBinaryName = 'python.exe';
+  static const String quickJsBinaryName = 'qjs.exe';
   static const String denoBinaryName = 'deno.exe';
   static const String ffmpegBinaryName = 'ffmpeg.exe';
   static const String licenseFileName = 'THIRD_PARTY_LICENSES.txt';
@@ -134,6 +139,9 @@ class YtDlpService extends ChangeNotifier {
   static String? parseDenoVersionOutput(String output) =>
       _parseDenoVersionOutputImpl(output);
 
+  static String? parseQuickJsVersionOutput(String output) =>
+      _parseQuickJsVersionOutputImpl(output);
+
   static String? parseFfmpegVersionOutput(String output) =>
       _parseFfmpegVersionOutputImpl(output);
 
@@ -142,6 +150,7 @@ class YtDlpService extends ChangeNotifier {
 
   static List<String> buildResolveArgs({
     required String videoId,
+    String? quickJsPath,
     String? denoPath,
     String? ffmpegDir,
     String? cookiesFilePath,
@@ -150,7 +159,9 @@ class YtDlpService extends ChangeNotifier {
     String? remoteComponents,
   }) {
     final args = <String>['--no-config', '--force-ipv4'];
-    if (denoPath != null && denoPath.trim().isNotEmpty) {
+    if (quickJsPath != null && quickJsPath.trim().isNotEmpty) {
+      args.addAll(<String>['--js-runtimes', 'quickjs:${quickJsPath.trim()}']);
+    } else if (denoPath != null && denoPath.trim().isNotEmpty) {
       args.addAll(<String>['--js-runtimes', 'deno:${denoPath.trim()}']);
     }
     if (remoteComponents != null && remoteComponents.trim().isNotEmpty) {

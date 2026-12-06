@@ -97,7 +97,8 @@ extension _ArtistDetailHero on _ArtistDetailPageState {
         album: avatarAlbum,
         size: size,
         circular: true,
-        fullResolution: true,
+        fullResolution: false,
+        maxCacheWidth: 1200,
         audioService: widget.audioService,
         libraryCache: widget.libraryCache,
         placeholder: _ArtistGradientAvatar(

@@ -1,9 +1,11 @@
 import 'dart:async';
+import 'dart:collection';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../main.dart';
 import '../../models/studio_models.dart';
 import '../../services/audio_service.dart';
 import '../common/frosted_glass_container.dart';
@@ -57,27 +59,78 @@ class AlbumAssetGalleryLightbox extends StatefulWidget {
 }
 
 class _AlbumAssetGalleryLightboxState extends State<AlbumAssetGalleryLightbox> {
+  static const double _thumbnailSize = 56;
+  static const int _preloadRadius = 2;
+  static const int _maxByteCacheEntries = 7;
+
   final TransformationController _transformCtrl = TransformationController();
   final FocusNode _focusNode = FocusNode(debugLabel: 'album_gallery_lightbox');
-  final Map<String, Uint8List?> _byteCache = <String, Uint8List?>{};
+  final _LightboxByteLruCache _byteCache = _LightboxByteLruCache(
+    maxEntries: _maxByteCacheEntries,
+  );
   final Set<String> _loadingIds = <String>{};
+  int? _lastThumbCacheWidth;
   late int _index;
 
   @override
   void initState() {
     super.initState();
     _index = widget.initialIndex.clamp(0, widget.images.length - 1);
-    _ensureLoaded(widget.images[_index].id);
-    for (final img in widget.images.take(8)) {
-      _ensureLoaded(img.id);
-    }
+    _preloadAround(_index);
   }
 
   @override
   void dispose() {
+    _byteCache.clear(onEvict: _evictDecodedImages);
+    _loadingIds.clear();
     _transformCtrl.dispose();
     _focusNode.dispose();
     super.dispose();
+  }
+
+  List<String> _activeWindowIds(int centerIndex) {
+    final len = widget.images.length;
+    if (len == 0) return const <String>[];
+    final ids = <String>[];
+    final seen = <String>{};
+    void addAt(int rawIndex) {
+      final wrapped = ((rawIndex % len) + len) % len;
+      final id = widget.images[wrapped].id;
+      if (seen.add(id)) {
+        ids.add(id);
+      }
+    }
+
+    addAt(centerIndex);
+    for (var offset = 1; offset <= _preloadRadius; offset++) {
+      addAt(centerIndex + offset);
+      addAt(centerIndex - offset);
+    }
+    return ids;
+  }
+
+  bool _isInActiveWindow(String assetId) =>
+      _activeWindowIds(_index).contains(assetId);
+
+  void _preloadAround(int centerIndex) {
+    if (widget.images.isEmpty) return;
+    final windowIds = _activeWindowIds(centerIndex);
+    for (final id in windowIds.reversed) {
+      _byteCache.touch(id);
+    }
+    for (final id in windowIds) {
+      _ensureLoaded(id);
+    }
+  }
+
+  void _evictDecodedImages(Uint8List? bytes) {
+    if (bytes == null || bytes.isEmpty) return;
+    final fullProvider = MemoryImage(bytes);
+    unawaited(fullProvider.evict());
+    final thumbWidth = _lastThumbCacheWidth;
+    if (thumbWidth != null) {
+      unawaited(ResizeImage(fullProvider, width: thumbWidth).evict());
+    }
   }
 
   Future<void> _ensureLoaded(String assetId) async {
@@ -87,16 +140,26 @@ class _AlbumAssetGalleryLightboxState extends State<AlbumAssetGalleryLightbox> {
     _loadingIds.add(assetId);
     try {
       final bytes = await widget.audioService.readAlbumAssetBytes(assetId);
-      if (!mounted) return;
+      _loadingIds.remove(assetId);
+      if (!mounted || !_isInActiveWindow(assetId)) return;
       setState(() {
-        _byteCache[assetId] = bytes;
-        _loadingIds.remove(assetId);
+        _byteCache.put(
+          assetId,
+          bytes,
+          protectedKey: widget.images[_index].id,
+          onEvict: _evictDecodedImages,
+        );
       });
     } catch (_) {
-      if (!mounted) return;
+      _loadingIds.remove(assetId);
+      if (!mounted || !_isInActiveWindow(assetId)) return;
       setState(() {
-        _byteCache[assetId] = null;
-        _loadingIds.remove(assetId);
+        _byteCache.put(
+          assetId,
+          null,
+          protectedKey: widget.images[_index].id,
+          onEvict: _evictDecodedImages,
+        );
       });
     }
   }
@@ -107,7 +170,7 @@ class _AlbumAssetGalleryLightboxState extends State<AlbumAssetGalleryLightbox> {
     if (clamped == _index) return;
     _resetZoom();
     setState(() => _index = clamped);
-    _ensureLoaded(widget.images[clamped].id);
+    _preloadAround(clamped);
   }
 
   void _step(int delta) {
@@ -225,128 +288,6 @@ class _AlbumAssetGalleryLightboxState extends State<AlbumAssetGalleryLightbox> {
     );
   }
 
-  Widget _buildTopBar(
-    AlbumAssetRecord asset,
-    String? resLabel,
-    String sizeLabel,
-  ) {
-    return FrostedGlassContainer(
-      blurSigma: LuminaTokens.glassDialogBlur,
-      color: LuminaTokens.glassDialogBg,
-      borderRadius: BorderRadius.circular(LuminaTokens.radiusMd),
-      border: Border.all(color: LuminaTokens.glassCardBorder),
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-      child: Row(
-        children: [
-          Container(
-            key: const Key('lightbox_role_badge'),
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-            decoration: BoxDecoration(
-              color: LuminaTokens.accentBlue.withValues(alpha: 0.18),
-              borderRadius: BorderRadius.circular(LuminaTokens.radiusPill),
-              border: Border.all(
-                color: LuminaTokens.accentBlue.withValues(alpha: 0.45),
-              ),
-            ),
-            child: Text(
-              formatAlbumAssetRoleLabel(asset.role),
-              style: const TextStyle(
-                color: LuminaTokens.glassTextPrimary,
-                fontSize: 11.5,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-          ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Wrap(
-              spacing: 10,
-              runSpacing: 4,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              children: [
-                if (asset.displayName.isNotEmpty)
-                  Text(
-                    asset.displayName,
-                    key: const Key('lightbox_display_name'),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      color: LuminaTokens.glassTextPrimary,
-                      fontSize: 13,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                if (resLabel != null)
-                  Text(
-                    resLabel,
-                    key: const Key('lightbox_resolution'),
-                    style: const TextStyle(
-                      color: LuminaTokens.textSecondary,
-                      fontSize: 12,
-                    ),
-                  ),
-                if (sizeLabel.isNotEmpty)
-                  Text(
-                    sizeLabel,
-                    style: const TextStyle(
-                      color: LuminaTokens.textMuted,
-                      fontSize: 12,
-                    ),
-                  ),
-              ],
-            ),
-          ),
-          Text(
-            '${_index + 1} / ${widget.images.length}',
-            key: const Key('lightbox_counter'),
-            style: const TextStyle(
-              color: LuminaTokens.glassTextSecondary,
-              fontSize: 12.5,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-          const SizedBox(width: 8),
-          IconButton(
-            key: const Key('btn_lightbox_zoom_out'),
-            tooltip: '縮小 (-)',
-            onPressed: () => _zoomBy(0.8),
-            icon: const Icon(Icons.zoom_out_rounded, size: 18),
-            color: LuminaTokens.glassTextPrimary,
-            visualDensity: VisualDensity.compact,
-          ),
-          IconButton(
-            key: const Key('btn_lightbox_zoom_in'),
-            tooltip: '放大 (+)',
-            onPressed: () => _zoomBy(1.25),
-            icon: const Icon(Icons.zoom_in_rounded, size: 18),
-            color: LuminaTokens.glassTextPrimary,
-            visualDensity: VisualDensity.compact,
-          ),
-          TextButton(
-            key: const Key('btn_lightbox_zoom_reset'),
-            onPressed: _resetZoom,
-            style: TextButton.styleFrom(
-              foregroundColor: LuminaTokens.glassTextSecondary,
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-              minimumSize: Size.zero,
-              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-            ),
-            child: const Text('重設縮放', style: TextStyle(fontSize: 12)),
-          ),
-          const SizedBox(width: 4),
-          IconButton(
-            key: const Key('btn_lightbox_close'),
-            tooltip: '關閉 (Esc)',
-            onPressed: () => Navigator.of(context).pop(),
-            icon: const Icon(Icons.close_rounded, size: 20),
-            color: LuminaTokens.glassTextPrimary,
-            visualDensity: VisualDensity.compact,
-          ),
-        ],
-      ),
-    );
-  }
-
   Widget _buildViewport(
     AlbumAssetRecord asset,
     Uint8List? bytes,
@@ -391,6 +332,15 @@ class _AlbumAssetGalleryLightboxState extends State<AlbumAssetGalleryLightbox> {
   }
 
   Widget _buildThumbnailStrip() {
+    final dpr = MediaQuery.maybeDevicePixelRatioOf(context) ?? 1.0;
+    final effectiveScale = UiScaleScope.isAppliedToMediaQuery(context)
+        ? 1.0
+        : UiScaleScope.maybeOf(context);
+    final thumbCacheWidth = (_thumbnailSize * dpr * effectiveScale)
+        .ceil()
+        .clamp(56, 256);
+    _lastThumbCacheWidth = thumbCacheWidth;
+
     return FrostedGlassContainer(
       key: const Key('lightbox_thumbnail_strip'),
       blurSigma: LuminaTokens.glassPillBlur,
@@ -399,7 +349,7 @@ class _AlbumAssetGalleryLightboxState extends State<AlbumAssetGalleryLightbox> {
       border: Border.all(color: LuminaTokens.glassCardBorder),
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
       child: SizedBox(
-        height: 56,
+        height: _thumbnailSize,
         child: ListView.separated(
           scrollDirection: Axis.horizontal,
           shrinkWrap: true,
@@ -407,7 +357,6 @@ class _AlbumAssetGalleryLightboxState extends State<AlbumAssetGalleryLightbox> {
           separatorBuilder: (_, _) => const SizedBox(width: 8),
           itemBuilder: (_, i) {
             final item = widget.images[i];
-            _ensureLoaded(item.id);
             final thumbBytes = _byteCache[item.id];
             final selected = i == _index;
             return GestureDetector(
@@ -417,8 +366,8 @@ class _AlbumAssetGalleryLightboxState extends State<AlbumAssetGalleryLightbox> {
                 cursor: SystemMouseCursors.click,
                 child: AnimatedContainer(
                   duration: LuminaTokens.hoverDuration,
-                  width: 56,
-                  height: 56,
+                  width: _thumbnailSize,
+                  height: _thumbnailSize,
                   decoration: BoxDecoration(
                     color: LuminaTokens.glassPillBg,
                     borderRadius: BorderRadius.circular(LuminaTokens.radiusSm),
@@ -431,7 +380,12 @@ class _AlbumAssetGalleryLightboxState extends State<AlbumAssetGalleryLightbox> {
                   ),
                   clipBehavior: Clip.antiAlias,
                   child: thumbBytes != null && thumbBytes.isNotEmpty
-                      ? Image.memory(thumbBytes, fit: BoxFit.cover)
+                      ? Image.memory(
+                          thumbBytes,
+                          fit: BoxFit.cover,
+                          cacheWidth: thumbCacheWidth,
+                          gaplessPlayback: true,
+                        )
                       : const Icon(
                           Icons.image_outlined,
                           size: 18,

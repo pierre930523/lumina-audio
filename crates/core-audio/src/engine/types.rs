@@ -46,8 +46,9 @@ pub struct ActiveTrackMeta {
     pub track_meta: Option<DeckTrackMetadata>,
 }
 
-/// Default paused idle duration before releasing proxy RAM LRU caches & idle HTTP sockets (10 minutes).
-pub const DEFAULT_IDLE_RECLAIM_THRESHOLD: Duration = Duration::from_secs(600);
+/// Default paused idle duration before releasing standby pre-decode buffers, proxy RAM LRU
+/// caches, and idle HTTP sockets (60 seconds).
+pub const DEFAULT_IDLE_RECLAIM_THRESHOLD: Duration = Duration::from_secs(60);
 
 #[derive(Debug, Clone, Default)]
 pub(crate) struct TrackReplayGainTags {

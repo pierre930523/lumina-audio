@@ -1,33 +1,42 @@
 use std::sync::Arc;
-use std::time::Instant;
+use std::time::{Instant, SystemTime, UNIX_EPOCH};
 
 use async_trait::async_trait;
-use core_types::{
-    AlbumVersion, AudioCodec, AudioFormat, CanonicalAlbum, NormalizedLoudness, ProviderKind,
-    StreamKey, StreamSourceSpec, TrackSource,
-};
+use core_types::{CanonicalAlbum, StreamSourceSpec, TrackSource};
 use tokio::sync::RwLock;
 use tokio_util::sync::CancellationToken;
+use tracing::warn;
 
-use super::models::{
-    YtDlpInfoJson, YtDlpSearchOrPlaylist, YtMusicConfig, YtMusicCredentialRefresher,
+use super::innertube::InnerTubeClient;
+use super::innertube_auth::load_cookie_auth;
+use super::innertube_models::{clean_video_id, normalize_playlist_browse_id};
+use super::innertube_parsers::{
+    parse_playlist_from_browse, parse_track_from_next, parse_track_from_player, parse_up_next,
 };
+use super::innertube_recs::{parse_home_recommendations, parse_playlist_cards};
+use super::innertube_search::parse_search_albums;
+use super::models::{YtMusicConfig, YtMusicCredentialRefresher};
 use super::runner::{
-    GuardedProcessRunner, YtDlpCommandRunner, classify_yt_dlp_error, infer_audio_codec,
-    infer_mime_type, parse_yt_dlp_single_json, select_best_audio_stream, yt_dlp_format_selector,
-    yt_playlist_url, yt_track_url,
+    GuardedProcessRunner, YtDlpCommandRunner, build_yt_dlp_process_spec, classify_yt_dlp_error,
+    format_health_detail, resolve_yt_dlp_runtime, yt_dlp_format_selector, yt_playlist_url,
+    yt_track_url,
+};
+use super::yt_dlp_json::{
+    build_stream_spec_from_json, parse_yt_dlp_playlist, parse_yt_dlp_search_albums,
+    parse_yt_dlp_track,
 };
 use crate::error::ProviderError;
-use crate::local::extract_edition_label;
+use crate::http::HttpTransport;
 use crate::media_provider::{MediaPlaylist, MediaProvider, ProviderHealth};
-use crate::process_guard::{BinaryKind, ProcessSpec};
+use crate::process_guard::ProcessSpec;
 use crate::resilience::{RetryPolicy, SingleFlightRefreshGate, execute_with_retry};
-use crate::traits::extract_expire_at_from_url;
 
-/// Isolated YouTube Music [`MediaProvider`] backed by guarded `yt-dlp` subprocess execution.
+/// Dual-track YouTube Music [`MediaProvider`]: pure-Rust InnerTube for metadata/recommendations
+/// plus guarded `yt-dlp` (slim zipapp or standalone exe) + JS runtime for stream URL resolution.
 pub struct YtMusicProvider {
     config: RwLock<YtMusicConfig>,
     runner: Arc<dyn YtDlpCommandRunner>,
+    innertube: InnerTubeClient,
     refresh_gate: SingleFlightRefreshGate,
     refresher: Option<YtMusicCredentialRefresher>,
 }
@@ -41,6 +50,25 @@ impl YtMusicProvider {
         Self {
             config: RwLock::new(config),
             runner,
+            innertube: InnerTubeClient::live(),
+            refresh_gate: SingleFlightRefreshGate::new(),
+            refresher: None,
+        }
+    }
+
+    pub fn with_transport(config: YtMusicConfig, transport: Arc<dyn HttpTransport>) -> Self {
+        Self::with_runner_and_transport(config, Arc::new(GuardedProcessRunner), transport)
+    }
+
+    pub fn with_runner_and_transport(
+        config: YtMusicConfig,
+        runner: Arc<dyn YtDlpCommandRunner>,
+        transport: Arc<dyn HttpTransport>,
+    ) -> Self {
+        Self {
+            config: RwLock::new(config),
+            runner,
+            innertube: InnerTubeClient::new(transport),
             refresh_gate: SingleFlightRefreshGate::new(),
             refresher: None,
         }
@@ -51,45 +79,12 @@ impl YtMusicProvider {
         self
     }
 
-    async fn build_yt_dlp_spec(
+    pub async fn build_yt_dlp_spec(
         &self,
         extra_args: Vec<String>,
     ) -> Result<(ProcessSpec, RetryPolicy), ProviderError> {
         let cfg = self.config.read().await.clone();
-        let yt_dlp_path = cfg.binary_locator.resolve(BinaryKind::YtDlp)?;
-
-        let mut spec = ProcessSpec::new(yt_dlp_path)
-            .arg("--no-config")
-            .arg("--force-ipv4")
-            .arg("--no-warnings");
-
-        if let Ok(deno_path) = cfg.binary_locator.resolve(BinaryKind::Deno) {
-            spec = spec
-                .arg("--js-runtimes")
-                .arg(format!("deno:{}", deno_path.display()));
-        }
-
-        if let Ok(ffmpeg_path) = cfg.binary_locator.resolve(BinaryKind::Ffmpeg) {
-            let ffmpeg_dir = ffmpeg_path.parent().unwrap_or(ffmpeg_path.as_path());
-            spec = spec
-                .arg("--ffmpeg-location")
-                .arg(ffmpeg_dir.display().to_string());
-        }
-
-        if let Some(cookies_file) = cfg.cookies_file {
-            spec = spec
-                .arg("--cookies")
-                .arg(cookies_file.display().to_string());
-        }
-        if let Some(browser) = cfg.cookies_from_browser.filter(|s| !s.trim().is_empty()) {
-            spec = spec.arg("--cookies-from-browser").arg(browser);
-        }
-        if let Some(ua) = cfg.user_agent.filter(|s| !s.trim().is_empty()) {
-            spec = spec.arg("--user-agent").arg(ua);
-        }
-
-        spec = spec.args(cfg.extra_yt_dlp_args);
-        spec = spec.args(extra_args);
+        let spec = build_yt_dlp_process_spec(&cfg, extra_args)?;
         Ok((spec, cfg.retry_policy))
     }
 
@@ -112,10 +107,40 @@ impl YtMusicProvider {
                 if updated.cookies_from_browser.is_some() {
                     cfg.cookies_from_browser = updated.cookies_from_browser;
                 }
+                if updated.cookies_header.is_some() {
+                    cfg.cookies_header = updated.cookies_header;
+                }
                 Ok(())
             })
             .await
             .map(|_| ())
+    }
+
+    async fn run_with_auth_refresh<T, F, Fut>(
+        &self,
+        cancel: &CancellationToken,
+        op: F,
+    ) -> Result<T, ProviderError>
+    where
+        F: Fn(YtMusicConfig) -> Fut,
+        Fut: std::future::Future<Output = Result<T, ProviderError>>,
+    {
+        let mut retried = false;
+        loop {
+            if cancel.is_cancelled() {
+                return Err(ProviderError::Cancelled);
+            }
+            let observed_epoch = self.refresh_gate.current_epoch();
+            let cfg = self.config.read().await.clone();
+            match op(cfg).await {
+                Ok(val) => return Ok(val),
+                Err(err) if err.is_auth_expired() && !retried && self.refresher.is_some() => {
+                    retried = true;
+                    self.refresh_once_inner(observed_epoch, cancel).await?;
+                }
+                Err(err) => return Err(err),
+            }
+        }
     }
 
     async fn run_yt_dlp_json(
@@ -123,39 +148,147 @@ impl YtMusicProvider {
         args: Vec<String>,
         cancel: &CancellationToken,
     ) -> Result<String, ProviderError> {
-        let mut retried_after_refresh = false;
-        loop {
-            if cancel.is_cancelled() {
-                return Err(ProviderError::Cancelled);
+        self.run_with_auth_refresh(cancel, |cfg| {
+            let args = args.clone();
+            let cancel = cancel.clone();
+            async move {
+                let spec = build_yt_dlp_process_spec(&cfg, args)?;
+                let output = execute_with_retry(&cfg.retry_policy, &cancel, |_| {
+                    let spec_clone = spec.clone();
+                    let child_cancel = cancel.child_token();
+                    async move {
+                        self.runner
+                            .run(&spec_clone, child_cancel)
+                            .await
+                            .map_err(classify_yt_dlp_error)
+                    }
+                })
+                .await?;
+                Ok(output.stdout_string_lossy())
             }
-            let observed_epoch = self.refresh_gate.current_epoch();
-            let (spec, policy) = self.build_yt_dlp_spec(args.clone()).await?;
+        })
+        .await
+    }
 
-            let output = execute_with_retry(&policy, cancel, |_| {
-                let spec_clone = spec.clone();
-                let child_cancel = cancel.child_token();
+    async fn browse_innertube(
+        &self,
+        browse_id: &str,
+        cancel: &CancellationToken,
+    ) -> Result<serde_json::Value, ProviderError> {
+        let bid = browse_id.to_string();
+        self.run_with_auth_refresh(cancel, |cfg| {
+            let bid = bid.clone();
+            let tok = cancel.clone();
+            async move { self.innertube.post_browse(&cfg, &bid, None, &tok).await }
+        })
+        .await
+    }
+
+    async fn run_yt_dlp_fallback<T, F>(
+        &self,
+        args: Vec<String>,
+        cancel: &CancellationToken,
+        orig_err: ProviderError,
+        parse: F,
+    ) -> Result<T, ProviderError>
+    where
+        F: FnOnce(&str) -> Result<T, ProviderError>,
+    {
+        if !self.has_yt_dlp_fallback().await {
+            return Err(orig_err);
+        }
+        warn!(error = %orig_err, "InnerTube query failed; falling back to yt-dlp");
+        match self.run_yt_dlp_json(args, cancel).await {
+            Ok(raw) => parse(&raw),
+            Err(_) => Err(orig_err),
+        }
+    }
+
+    async fn has_yt_dlp_fallback(&self) -> bool {
+        let cfg = self.config.read().await;
+        resolve_yt_dlp_runtime(&cfg.binary_locator).is_ok()
+    }
+
+    /// Fetches "Up Next / Radio" tracks from InnerTube `/youtubei/v1/next` for autoplay/queue expansion.
+    pub async fn get_up_next(
+        &self,
+        seed_video_id: &str,
+        limit: usize,
+        cancel: CancellationToken,
+    ) -> Result<Vec<TrackSource>, ProviderError> {
+        let (tracks, _) = self
+            .get_up_next_continuation(seed_video_id, None, limit, cancel)
+            .await?;
+        Ok(tracks)
+    }
+
+    /// Fetches paginated "Up Next / Radio" tracks and continuation token from `/youtubei/v1/next`.
+    pub async fn get_up_next_continuation(
+        &self,
+        seed_video_id: &str,
+        continuation: Option<&str>,
+        limit: usize,
+        cancel: CancellationToken,
+    ) -> Result<(Vec<TrackSource>, Option<String>), ProviderError> {
+        let vid = clean_video_id(seed_video_id)
+            .ok_or_else(|| ProviderError::track_not_found("youtube_music", seed_video_id))?;
+        let playlist_id = format!("RDAMVM{vid}");
+        let cont_owned = continuation.map(ToOwned::to_owned);
+        let json = self
+            .run_with_auth_refresh(&cancel, |cfg| {
+                let vid = vid.clone();
+                let pl = playlist_id.clone();
+                let cont = cont_owned.clone();
+                let tok = cancel.clone();
                 async move {
-                    self.runner
-                        .run(&spec_clone, child_cancel)
+                    self.innertube
+                        .post_next(&cfg, &vid, Some(&pl), cont.as_deref(), &tok)
                         .await
-                        .map_err(classify_yt_dlp_error)
                 }
             })
-            .await;
+            .await?;
 
-            match output {
-                Ok(out) => return Ok(out.stdout_string_lossy()),
-                Err(err)
-                    if err.is_auth_expired()
-                        && !retried_after_refresh
-                        && self.refresher.is_some() =>
-                {
-                    retried_after_refresh = true;
-                    self.refresh_once_inner(observed_epoch, cancel).await?;
-                }
-                Err(err) => return Err(err),
-            }
+        parse_up_next(&json, &vid, limit)
+    }
+
+    /// Fetches YouTube Music home shelves / personalized recommendations via `/youtubei/v1/browse`.
+    pub async fn get_home_recommendations(
+        &self,
+        cancel: CancellationToken,
+    ) -> Result<Vec<MediaPlaylist>, ProviderError> {
+        let home_json = self.browse_innertube("FEmusic_home", &cancel).await?;
+        let mut recs = parse_home_recommendations(&home_json)?;
+        if recs.is_empty() {
+            let explore_json = self.browse_innertube("FEmusic_explore", &cancel).await?;
+            recs = parse_home_recommendations(&explore_json)?;
         }
+        Ok(recs)
+    }
+
+    /// Fetches personalized playlists (`FEmusic_liked_playlists` when cookie-authenticated, else home playlist cards).
+    pub async fn get_personalized_playlists(
+        &self,
+        cancel: CancellationToken,
+    ) -> Result<Vec<MediaPlaylist>, ProviderError> {
+        let cfg_snapshot = self.config.read().await.clone();
+        let now_secs = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap_or_default()
+            .as_secs();
+        let has_cookie_auth = load_cookie_auth(
+            cfg_snapshot.cookies_file.as_deref(),
+            cfg_snapshot.cookies_header.as_deref(),
+            now_secs,
+        )
+        .is_some();
+
+        let browse_id = if has_cookie_auth {
+            "FEmusic_liked_playlists"
+        } else {
+            "FEmusic_home"
+        };
+        let json = self.browse_innertube(browse_id, &cancel).await?;
+        Ok(parse_playlist_cards(&json))
     }
 }
 
@@ -172,94 +305,88 @@ impl MediaProvider for YtMusicProvider {
     ) -> Result<Vec<CanonicalAlbum>, ProviderError> {
         let cancel = CancellationToken::new();
         let clamped_limit = limit.clamp(1, 50);
-        let search_expr = format!("ytsearch{clamped_limit}:{query}");
-        let raw = self
-            .run_yt_dlp_json(
-                vec!["--flat-playlist".to_string(), "-J".to_string(), search_expr],
-                &cancel,
-            )
-            .await?;
-
-        let parsed: YtDlpSearchOrPlaylist = serde_json::from_str(raw.trim()).map_err(|e| {
-            ProviderError::Network(format!("Failed to parse yt-dlp search JSON: {e}"))
-        })?;
-
-        let format = AudioFormat::pcm(AudioCodec::Opus, 48_000, 16, 2)?;
-        let mut albums = Vec::with_capacity(parsed.entries.len());
-        for entry in parsed.entries {
-            let thumb = entry.best_thumbnail();
-            let Some(id) = entry.id.filter(|s| !s.trim().is_empty()) else {
-                continue;
-            };
-            let title = entry
-                .album
-                .or(entry.title)
-                .filter(|s| !s.trim().is_empty())
-                .unwrap_or_else(|| "Unknown Track".to_string());
-            let artist = entry
-                .artist
-                .or(entry.uploader)
-                .or(entry.channel)
-                .filter(|s| !s.trim().is_empty())
-                .unwrap_or_else(|| "Unknown Artist".to_string());
-            let (base_title, edition) = extract_edition_label(&title);
-            let mut album = CanonicalAlbum::new(&base_title, &artist)?;
-
-            if let Some(thumb) = thumb {
-                album = album.with_cover_url(thumb);
-            }
-            let mut version =
-                AlbumVersion::new(&album.id, ProviderKind::YouTubeMusic, &id, format.clone())?;
-            if let Some(ed) = edition {
-                version = version.with_edition_label(ed);
-            }
-            album.add_version(version);
-            albums.push(album);
+        let q = query.trim().to_string();
+        if q.is_empty() {
+            return Ok(Vec::new());
         }
 
-        Ok(albums)
+        let innertube_res = self
+            .run_with_auth_refresh(&cancel, |cfg| {
+                let q = q.clone();
+                let tok = cancel.clone();
+                async move { self.innertube.post_search(&cfg, &q, None, &tok).await }
+            })
+            .await;
+
+        match innertube_res {
+            Ok(json) => parse_search_albums(&json, clamped_limit),
+            Err(ProviderError::Cancelled) => Err(ProviderError::Cancelled),
+            Err(err) => {
+                let args = vec![
+                    "--flat-playlist".into(),
+                    "-J".into(),
+                    format!("ytsearch{clamped_limit}:{q}"),
+                ];
+                self.run_yt_dlp_fallback(args, &cancel, err, parse_yt_dlp_search_albums)
+                    .await
+            }
+        }
     }
 
     async fn get_track(&self, track_id: &str) -> Result<TrackSource, ProviderError> {
-        if track_id.trim().is_empty() {
-            return Err(ProviderError::track_not_found("youtube_music", track_id));
-        }
+        let vid = clean_video_id(track_id)
+            .ok_or_else(|| ProviderError::track_not_found("youtube_music", track_id))?;
         let cancel = CancellationToken::new();
-        let target = yt_track_url(track_id);
-        let raw = self
-            .run_yt_dlp_json(
-                vec!["--no-playlist".to_string(), "-j".to_string(), target],
-                &cancel,
-            )
-            .await?;
 
-        let info: YtDlpInfoJson = parse_yt_dlp_single_json(&raw)?;
-        let codec = infer_audio_codec(info.acodec.as_deref(), info.ext.as_deref());
-        let sample_rate = info.asr.filter(|&sr| sr > 0).unwrap_or(48_000);
-        let format = AudioFormat::pcm(codec, sample_rate, 16, 2)?;
-        let duration_ms = info
-            .duration
-            .filter(|d| d.is_finite() && *d > 0.0)
-            .map(|d| (d * 1000.0).round() as u64)
-            .unwrap_or(1)
-            .max(1);
-        let version_id = info
-            .album
-            .filter(|s| !s.trim().is_empty())
-            .unwrap_or_else(|| "ytmusic-track".to_string());
+        let next_res = self
+            .run_with_auth_refresh(&cancel, |cfg| {
+                let vid = vid.clone();
+                let tok = cancel.clone();
+                async move { self.innertube.post_next(&cfg, &vid, None, None, &tok).await }
+            })
+            .await;
 
-        Ok(TrackSource::new(
-            version_id,
-            ProviderKind::YouTubeMusic,
-            info.id.unwrap_or_else(|| track_id.to_string()),
-            info.title
-                .filter(|s| !s.trim().is_empty())
-                .unwrap_or_else(|| track_id.to_string()),
-            info.disc_number.unwrap_or(1).max(1),
-            info.track_number.unwrap_or(1).max(1),
-            duration_ms,
-            format,
-        )?)
+        let mut last_err = match next_res {
+            Ok(json) => match parse_track_from_next(&json, &vid)? {
+                Some(track) => return Ok(track),
+                None => None,
+            },
+            Err(ProviderError::Cancelled) => return Err(ProviderError::Cancelled),
+            Err(err) => Some(err),
+        };
+
+        let player_res = self
+            .run_with_auth_refresh(&cancel, |cfg| {
+                let vid = vid.clone();
+                let tok = cancel.clone();
+                async move { self.innertube.post_player(&cfg, &vid, &tok).await }
+            })
+            .await;
+
+        match player_res {
+            Ok(json) => match parse_track_from_player(&json, &vid) {
+                Ok(Some(track)) => return Ok(track),
+                Ok(None) => {}
+                Err(
+                    err @ (ProviderError::TrackUnavailable(_) | ProviderError::RegionBlocked(_)),
+                ) => {
+                    return Err(err);
+                }
+                Err(err) => {
+                    last_err.get_or_insert(err);
+                }
+            },
+            Err(ProviderError::Cancelled) => return Err(ProviderError::Cancelled),
+            Err(err) => {
+                last_err.get_or_insert(err);
+            }
+        }
+
+        let err =
+            last_err.unwrap_or_else(|| ProviderError::track_not_found("youtube_music", track_id));
+        let args = vec!["--no-playlist".into(), "-j".into(), yt_track_url(track_id)];
+        self.run_yt_dlp_fallback(args, &cancel, err, |raw| parse_yt_dlp_track(raw, track_id))
+            .await
     }
 
     async fn get_playlist(&self, playlist_id: &str) -> Result<MediaPlaylist, ProviderError> {
@@ -269,63 +396,23 @@ impl MediaProvider for YtMusicProvider {
             ));
         }
         let cancel = CancellationToken::new();
-        let target = yt_playlist_url(playlist_id);
-        let raw = self
-            .run_yt_dlp_json(
-                vec!["--flat-playlist".to_string(), "-J".to_string(), target],
-                &cancel,
-            )
-            .await?;
+        let (_, browse_id) = normalize_playlist_browse_id(playlist_id);
 
-        let parsed: YtDlpSearchOrPlaylist = serde_json::from_str(raw.trim()).map_err(|e| {
-            ProviderError::Network(format!("Failed to parse yt-dlp playlist JSON: {e}"))
-        })?;
-
-        let artwork_url = parsed.best_thumbnail();
-        let format = AudioFormat::pcm(AudioCodec::Opus, 48_000, 16, 2)?;
-        let version_id = format!("ytmusic-playlist-{playlist_id}");
-        let mut tracks = Vec::with_capacity(parsed.entries.len());
-        for (idx, entry) in parsed.entries.into_iter().enumerate() {
-            let Some(id) = entry.id.filter(|s| !s.trim().is_empty()) else {
-                continue;
-            };
-            let title = entry
-                .title
-                .filter(|s| !s.trim().is_empty())
-                .unwrap_or_else(|| id.clone());
-            let duration_ms = entry
-                .duration
-                .filter(|d| d.is_finite() && *d > 0.0)
-                .map(|d| (d * 1000.0).round() as u64)
-                .unwrap_or(1)
-                .max(1);
-            tracks.push(TrackSource::new(
-                version_id.clone(),
-                ProviderKind::YouTubeMusic,
-                id,
-                title,
-                1,
-                (idx + 1) as u16,
-                duration_ms,
-                format.clone(),
-            )?);
+        match self.browse_innertube(&browse_id, &cancel).await {
+            Ok(json) => parse_playlist_from_browse(&json, playlist_id),
+            Err(ProviderError::Cancelled) => Err(ProviderError::Cancelled),
+            Err(err) => {
+                let args = vec![
+                    "--flat-playlist".into(),
+                    "-J".into(),
+                    yt_playlist_url(playlist_id),
+                ];
+                self.run_yt_dlp_fallback(args, &cancel, err, |raw| {
+                    parse_yt_dlp_playlist(raw, playlist_id)
+                })
+                .await
+            }
         }
-
-        Ok(MediaPlaylist {
-            id: parsed.id.unwrap_or_else(|| playlist_id.to_string()),
-            provider_id: self.provider_id().to_string(),
-            title: parsed
-                .title
-                .filter(|s| !s.trim().is_empty())
-                .unwrap_or_else(|| "YouTube Music Playlist".to_string()),
-            description: parsed.description.filter(|s| !s.trim().is_empty()),
-            owner: parsed
-                .uploader
-                .or(parsed.channel)
-                .filter(|s| !s.trim().is_empty()),
-            artwork_url,
-            tracks,
-        })
     }
 
     async fn resolve_stream(
@@ -342,7 +429,6 @@ impl MediaProvider for YtMusicProvider {
         }
 
         let format_selector = yt_dlp_format_selector(quality);
-        let target = yt_track_url(track_id);
         let raw = self
             .run_yt_dlp_json(
                 vec![
@@ -350,82 +436,41 @@ impl MediaProvider for YtMusicProvider {
                     "-j".to_string(),
                     "-f".to_string(),
                     format_selector.to_string(),
-                    target,
+                    yt_track_url(track_id),
                 ],
                 &cancel_token,
             )
             .await?;
 
-        let info: YtDlpInfoJson = parse_yt_dlp_single_json(&raw)?;
-        let selected = select_best_audio_stream(&info).ok_or_else(|| {
-            ProviderError::StreamResolutionFailed(format!(
-                "yt-dlp JSON output for '{track_id}' contained no playable audio stream URL"
-            ))
-        })?;
-
-        let expire_at = extract_expire_at_from_url(&selected.url);
-        let loudness = info
-            .loudness_db
-            .or(info.loudness_db_camel)
-            .filter(|v| v.is_finite())
-            .map(|v| NormalizedLoudness::from_ytm_loudness_db(v as f32));
-
-        let hint_extension = selected.ext.clone().or_else(|| Some("webm".to_string()));
-        let mime_type = selected
-            .mime_type
-            .or_else(|| infer_mime_type(hint_extension.as_deref(), selected.acodec.as_deref()));
-
-        Ok(StreamSourceSpec::DirectRange {
-            key: StreamKey::new(self.provider_id(), track_id, quality),
-            url: selected.url,
-            headers: selected.headers,
-            content_length: selected.content_length,
-            bitrate_bps: selected.bitrate_bps,
-            mime_type,
-            hint_extension,
-            expire_at,
-            init_range_end: None,
-            index_range_start: None,
-            index_range_end: None,
-            loudness,
-            album_loudness: None,
-        })
+        build_stream_spec_from_json(self.provider_id(), track_id, quality, &raw)
     }
 
     async fn health_check(&self) -> Result<ProviderHealth, ProviderError> {
         let start = Instant::now();
         let cfg = self.config.read().await.clone();
-        let authenticated = cfg.cookies_file.is_some()
-            || cfg
-                .cookies_from_browser
-                .as_deref()
-                .is_some_and(|s| !s.trim().is_empty());
-
-        match cfg.binary_locator.resolve(BinaryKind::YtDlp) {
-            Ok(yt_dlp_path) => {
-                let has_deno = cfg.binary_locator.resolve(BinaryKind::Deno).is_ok();
-                let has_ffmpeg = cfg.binary_locator.resolve(BinaryKind::Ffmpeg).is_ok();
-                Ok(ProviderHealth {
-                    provider_id: self.provider_id().to_string(),
-                    healthy: true,
-                    authenticated,
-                    latency_ms: start.elapsed().as_millis() as u64,
-                    detail: Some(format!(
-                        "yt-dlp ready ({}; deno={}, ffmpeg={})",
-                        yt_dlp_path.display(),
-                        has_deno,
-                        has_ffmpeg
-                    )),
-                })
-            }
-            Err(err) => Ok(ProviderHealth {
-                provider_id: self.provider_id().to_string(),
-                healthy: false,
-                authenticated,
-                latency_ms: start.elapsed().as_millis() as u64,
-                detail: Some(err.to_string()),
-            }),
-        }
+        let now_secs = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap_or_default()
+            .as_secs();
+        let has_cookie_auth = load_cookie_auth(
+            cfg.cookies_file.as_deref(),
+            cfg.cookies_header.as_deref(),
+            now_secs,
+        )
+        .is_some();
+        let has_browser_auth = cfg
+            .cookies_from_browser
+            .as_deref()
+            .is_some_and(|s| !s.trim().is_empty());
+        let authenticated = has_cookie_auth || cfg.cookies_file.is_some() || has_browser_auth;
+        let (healthy, detail) = format_health_detail(&cfg, has_cookie_auth, has_browser_auth);
+        Ok(ProviderHealth {
+            provider_id: self.provider_id().to_string(),
+            healthy,
+            authenticated,
+            latency_ms: start.elapsed().as_millis() as u64,
+            detail: Some(detail),
+        })
     }
 
     async fn refresh_credentials(&self) -> Result<(), ProviderError> {
