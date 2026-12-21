@@ -1,0 +1,525 @@
+{
+  "audio_device_info": {
+    "id": "wasapi-excl::usb-dac-01",
+    "name": "FiiO K9 Pro USB DAC",
+    "backend": "windows_wasapi_exclusive",
+    "is_default": true,
+    "is_active": true,
+    "supports_exclusive": true,
+    "supports_dsd": true,
+    "supports_dop": true,
+    "supported_sample_rates": [44100, 48000, 88200, 96000, 176400, 192000, 352800, 384000],
+    "max_channels": 2,
+    "is_hdmi": false,
+    "buffer_size_supported": true,
+    "min_buffer_frames": 64,
+    "max_buffer_frames": 4096,
+    "default_buffer_frames": 512,
+    "buffer_granularity": 64
+  },
+  "zone_info": {
+    "id": "zone-local",
+    "name": "Desk Hi-Fi",
+    "backend": "windows_wasapi_exclusive",
+    "device_id": "wasapi-excl::usb-dac-01",
+    "endpoint_url": null,
+    "control_url": null,
+    "rendering_url": null,
+    "clock_sync_addr": "127.0.0.1:49152",
+    "group_id": "grp-living-desk",
+    "exclusive_mode": true,
+    "dsp_bypass": true,
+    "volume": 0.85,
+    "is_active": true,
+    "clock_offset_us": -120,
+    "rtt_us": 450,
+    "drift_ppm": 0.25,
+    "is_muted": false,
+    "active_device_id": "wasapi-excl::usb-dac-01",
+    "playback_status": "playing"
+  },
+  "lumina_error": {
+    "code": "stream_auth_required",
+    "message": "Authentication required for qobuz (HTTP 401)",
+    "retryable": false,
+    "provider": "qobuz",
+    "http_status": 401,
+    "details": "user_auth_token expired"
+  },
+  "playback_state": {
+    "status": "playing",
+    "state_code": 2,
+    "state_name": "Playing",
+    "track": {
+      "track_id": "trk-qobuz-9901",
+      "provider_id": "qobuz",
+      "title": "Time",
+      "artist": "Pink Floyd",
+      "album": "The Dark Side of the Moon",
+      "album_id": "alb-dsotm-1973",
+      "artist_id": "art-pink-floyd",
+      "cover_url": "https://cdn.example.com/covers/dsotm.jpg",
+      "duration_ms": 413000,
+      "track_number": 4,
+      "disc_number": 1,
+      "isrc": "GBAYE0601498",
+      "uri": "qobuz://track/9901",
+      "audio_quality": {
+        "codec": "FLAC",
+        "sample_rate_hz": 96000,
+        "bit_depth": 24,
+        "channels": 2,
+        "bitrate_kbps": 3120,
+        "output_mode": "WASAPI Exclusive",
+        "is_dsd": false,
+        "bit_perfect": true
+      }
+    },
+    "position_ms": 42500,
+    "duration_ms": 413000,
+    "timestamp_ms": 1732610000123,
+    "volume": 0.85,
+    "is_muted": false,
+    "repeat_mode": "all",
+    "shuffle": true,
+    "audio_quality": {
+      "codec": "FLAC",
+      "sample_rate_hz": 96000,
+      "bit_depth": 24,
+      "channels": 2,
+      "bitrate_kbps": 3120,
+      "output_mode": "WASAPI Exclusive",
+      "is_dsd": false,
+      "bit_perfect": true
+    },
+    "active_device": {
+      "id": "wasapi-excl::usb-dac-01",
+      "name": "FiiO K9 Pro USB DAC",
+      "backend": "windows_wasapi_exclusive",
+      "is_default": true,
+      "is_active": true,
+      "supports_exclusive": true,
+      "supports_dsd": true,
+      "supports_dop": true,
+      "supported_sample_rates": [44100, 48000, 88200, 96000, 176400, 192000, 352800, 384000],
+      "max_channels": 2,
+      "is_hdmi": false,
+      "buffer_size_supported": true,
+      "min_buffer_frames": 64,
+      "max_buffer_frames": 4096,
+      "default_buffer_frames": 512,
+      "buffer_granularity": 64
+    },
+    "active_zone_id": "zone-local",
+    "clock_source": "hardware_clock",
+    "seek_epoch": 3,
+    "is_seeking": false,
+    "dsp_bypassed": true,
+    "strict_bit_perfect": true,
+    "device_lost": false,
+    "swap_generation": 2,
+    "playback_epoch": 17,
+    "track_id": "trk-qobuz-9901",
+    "current_track_id": "trk-qobuz-9901"
+  },
+  "queue_state": {
+    "items": [
+      {
+        "item_id": "qi-1",
+        "track": {
+          "track_id": "trk-qobuz-9901",
+          "provider_id": "qobuz",
+          "title": "Time",
+          "artist": "Pink Floyd",
+          "album": "The Dark Side of the Moon",
+          "duration_ms": 413000
+        },
+        "is_user_queued": false
+      },
+      {
+        "item_id": "qi-2",
+        "track": {
+          "track_id": "trk-local-dsd64",
+          "provider_id": "local",
+          "title": "Money",
+          "artist": "Pink Floyd",
+          "album": "The Dark Side of the Moon",
+          "duration_ms": 382000,
+          "audio_quality": {
+            "codec": "DSF",
+            "sample_rate_hz": 2822400,
+            "bit_depth": 1,
+            "channels": 2,
+            "output_mode": "DoP over WASAPI Exclusive",
+            "is_dsd": true,
+            "dsd_rate": "DSD64",
+            "bit_perfect": true
+          }
+        },
+        "is_user_queued": true
+      }
+    ],
+    "current_index": 0,
+    "repeat_mode": "all",
+    "shuffle": true,
+    "queue_epoch": 5,
+    "timestamp_ms": 1732610000123
+  },
+  "playback_commands": [
+    {
+      "command": "play",
+      "track": {
+        "track_id": "trk-qobuz-9901",
+        "provider_id": "qobuz",
+        "title": "Time",
+        "artist": "Pink Floyd",
+        "album": "The Dark Side of the Moon",
+        "duration_ms": 413000
+      },
+      "start_position_ms": 15000,
+      "playback_epoch": 18
+    },
+    {
+      "command": "pause"
+    },
+    {
+      "command": "resume"
+    },
+    {
+      "command": "stop"
+    },
+    {
+      "command": "seek",
+      "position_ms": 90000
+    },
+    {
+      "command": "next"
+    },
+    {
+      "command": "previous"
+    },
+    {
+      "command": "set_volume",
+      "volume": 0.75
+    },
+    {
+      "command": "set_mute",
+      "muted": true
+    },
+    {
+      "command": "set_repeat_mode",
+      "mode": "one"
+    },
+    {
+      "command": "set_shuffle",
+      "enabled": true
+    },
+    {
+      "command": "set_output_device",
+      "device_id": "wasapi-excl::usb-dac-01",
+      "backend": "windows_wasapi_exclusive"
+    },
+    {
+      "command": "set_active_zone",
+      "zone_id": "zone-local"
+    },
+    {
+      "command": "load_queue",
+      "items": [
+        {
+          "track_id": "trk-qobuz-9901",
+          "provider_id": "qobuz",
+          "title": "Time",
+          "artist": "Pink Floyd",
+          "album": "The Dark Side of the Moon",
+          "duration_ms": 413000
+        }
+      ],
+      "start_index": 0,
+      "auto_play": true
+    },
+    {
+      "command": "enqueue",
+      "items": [
+        {
+          "track_id": "trk-local-dsd64",
+          "provider_id": "local",
+          "title": "Money",
+          "artist": "Pink Floyd",
+          "album": "The Dark Side of the Moon",
+          "duration_ms": 382000
+        }
+      ],
+      "play_next": true
+    },
+    {
+      "command": "remove_queue_item",
+      "index": 1
+    },
+    {
+      "command": "reorder_queue",
+      "from_index": 0,
+      "to_index": 1
+    },
+    {
+      "command": "clear_queue"
+    },
+    {
+      "command": "reconnect_device"
+    }
+  ],
+  "protocol_snapshot": {
+    "playback": {
+      "status": "playing",
+      "state_code": 2,
+      "state_name": "Playing",
+      "track": {
+        "track_id": "trk-qobuz-9901",
+        "provider_id": "qobuz",
+        "title": "Time",
+        "artist": "Pink Floyd",
+        "album": "The Dark Side of the Moon",
+        "duration_ms": 413000
+      },
+      "position_ms": 42500,
+      "duration_ms": 413000,
+      "timestamp_ms": 1732610000123,
+      "volume": 0.85,
+      "is_muted": false,
+      "repeat_mode": "all",
+      "shuffle": true,
+      "active_zone_id": "zone-local",
+      "clock_source": "hardware_clock",
+      "seek_epoch": 3,
+      "is_seeking": false,
+      "dsp_bypassed": true,
+      "strict_bit_perfect": true,
+      "device_lost": false,
+      "swap_generation": 2,
+      "playback_epoch": 17,
+      "track_id": "trk-qobuz-9901",
+      "current_track_id": "trk-qobuz-9901"
+    },
+    "queue": {
+      "items": [
+        {
+          "item_id": "qi-1",
+          "track": {
+            "track_id": "trk-qobuz-9901",
+            "provider_id": "qobuz",
+            "title": "Time",
+            "artist": "Pink Floyd",
+            "album": "The Dark Side of the Moon",
+            "duration_ms": 413000
+          },
+          "is_user_queued": false
+        }
+      ],
+      "current_index": 0,
+      "repeat_mode": "all",
+      "shuffle": true,
+      "queue_epoch": 5,
+      "timestamp_ms": 1732610000123
+    },
+    "signal_path": {
+      "overall": "lossless",
+      "nodes": [
+        {
+          "stage": "Source",
+          "detail": "Qobuz FLAC 24-bit/96kHz 2ch",
+          "quality": "lossless"
+        },
+        {
+          "stage": "Output",
+          "detail": "FiiO K9 Pro USB DAC (WASAPI Exclusive)",
+          "quality": "lossless"
+        }
+      ]
+    },
+    "devices": [
+      {
+        "id": "wasapi-excl::usb-dac-01",
+        "name": "FiiO K9 Pro USB DAC",
+        "backend": "windows_wasapi_exclusive",
+        "is_default": true,
+        "is_active": true,
+        "supports_exclusive": true,
+        "supports_dsd": true,
+        "supports_dop": true,
+        "supported_sample_rates": [44100, 48000, 96000, 192000],
+        "max_channels": 2,
+        "is_hdmi": false,
+        "buffer_size_supported": true,
+        "min_buffer_frames": 64,
+        "max_buffer_frames": 4096,
+        "default_buffer_frames": 512,
+        "buffer_granularity": 64
+      }
+    ],
+    "zones": [
+      {
+        "id": "zone-local",
+        "name": "Desk Hi-Fi",
+        "backend": "windows_wasapi_exclusive",
+        "device_id": "wasapi-excl::usb-dac-01",
+        "endpoint_url": null,
+        "control_url": null,
+        "rendering_url": null,
+        "clock_sync_addr": null,
+        "group_id": null,
+        "exclusive_mode": true,
+        "dsp_bypass": true,
+        "volume": 0.85,
+        "is_active": true,
+        "clock_offset_us": 0,
+        "rtt_us": 0,
+        "drift_ppm": 0.0,
+        "is_muted": false,
+        "active_device_id": "wasapi-excl::usb-dac-01",
+        "playback_status": "playing"
+      }
+    ],
+    "server_time_ms": 1732610000123,
+    "sequence": 42
+  },
+  "ws_server_events": [
+    {
+      "type": "Snapshot",
+      "payload": {
+        "playback": {
+          "status": "stopped",
+          "state_code": 1,
+          "state_name": "Stopped",
+          "position_ms": 0,
+          "duration_ms": 0,
+          "timestamp_ms": 1732610000000,
+          "volume": 1.0,
+          "is_muted": false,
+          "repeat_mode": "off",
+          "shuffle": false,
+          "clock_source": "stream_frames",
+          "seek_epoch": 0,
+          "is_seeking": false,
+          "dsp_bypassed": false,
+          "strict_bit_perfect": false,
+          "device_lost": false,
+          "swap_generation": 0,
+          "playback_epoch": 1
+        },
+        "queue": {
+          "items": [],
+          "repeat_mode": "off",
+          "shuffle": false,
+          "queue_epoch": 1,
+          "timestamp_ms": 1732610000000
+        },
+        "devices": [],
+        "zones": [],
+        "server_time_ms": 1732610000000,
+        "sequence": 1
+      }
+    },
+    {
+      "type": "PlaybackStateChanged",
+      "payload": {
+        "status": "paused",
+        "state_code": 3,
+        "state_name": "Paused",
+        "position_ms": 12000,
+        "duration_ms": 240000,
+        "timestamp_ms": 1732610000500,
+        "volume": 0.9,
+        "is_muted": false,
+        "repeat_mode": "one",
+        "shuffle": false,
+        "clock_source": "stream_frames",
+        "seek_epoch": 1,
+        "is_seeking": false,
+        "dsp_bypassed": false,
+        "strict_bit_perfect": false,
+        "device_lost": false,
+        "swap_generation": 1,
+        "playback_epoch": 2
+      }
+    },
+    {
+      "type": "QueueStateChanged",
+      "payload": {
+        "items": [],
+        "repeat_mode": "all",
+        "shuffle": true,
+        "queue_epoch": 6,
+        "timestamp_ms": 1732610000600
+      }
+    },
+    {
+      "type": "SignalPathUpdated",
+      "payload": {
+        "overall": "enhanced",
+        "nodes": [
+          {
+            "stage": "DSP",
+            "detail": "64-bit Parametric EQ",
+            "quality": "enhanced"
+          }
+        ]
+      }
+    },
+    {
+      "type": "DevicesChanged",
+      "payload": [
+        {
+          "id": "wasapi-shared::default",
+          "name": "System Speakers",
+          "backend": "windows_wasapi_shared",
+          "is_default": true,
+          "is_active": true,
+          "supports_exclusive": false,
+          "supports_dsd": false,
+          "supports_dop": false,
+          "supported_sample_rates": [48000],
+          "max_channels": 2,
+          "is_hdmi": false,
+          "buffer_size_supported": false,
+          "min_buffer_frames": 0,
+          "max_buffer_frames": 0,
+          "default_buffer_frames": 0,
+          "buffer_granularity": 0
+        }
+      ]
+    },
+    {
+      "type": "ZonesChanged",
+      "payload": [
+        {
+          "id": "zone-local",
+          "name": "Local DAC",
+          "backend": "windows_wasapi_shared",
+          "device_id": null,
+          "endpoint_url": null,
+          "control_url": null,
+          "rendering_url": null,
+          "clock_sync_addr": null,
+          "group_id": null,
+          "exclusive_mode": false,
+          "dsp_bypass": false,
+          "volume": 1.0,
+          "is_active": true,
+          "clock_offset_us": 0,
+          "rtt_us": 0,
+          "drift_ppm": 0.0,
+          "is_muted": false
+        }
+      ]
+    },
+    {
+      "type": "Error",
+      "payload": {
+        "code": "exclusive_mode_conflict",
+        "message": "Device is already in use by another application",
+        "retryable": true,
+        "details": "AUDCLNT_E_DEVICE_IN_USE"
+      }
+    }
+  ]
+}

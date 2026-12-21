@@ -25,7 +25,7 @@ design-system/
 docs/ixd/
 docs/PROGRESS.md
 docs/ARCHITECTURE.md
-tests/
+/tests/
 run_e2e_tests.ps1
 installer/*.iss
 
