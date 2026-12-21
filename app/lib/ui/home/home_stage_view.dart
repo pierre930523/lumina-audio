@@ -3,11 +3,13 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 
 import '../../models/home_layout_preset.dart';
+import '../../models/streaming_models.dart';
 import '../../models/studio_models.dart';
 import '../../services/artwork_palette_service.dart';
 import '../../services/audio_service.dart';
 import '../../services/home_dashboard_data_controller.dart';
 import '../../services/library_index_cache.dart';
+import '../../services/release_radar_service.dart';
 import 'home_dashboard_view.dart';
 import 'home_layout_ai.dart';
 import 'home_layout_aj.dart';
@@ -19,6 +21,7 @@ class HomeStageView extends StatefulWidget {
   final HomeLayoutPreset preset;
   final AudioService audioService;
   final HomeDashboardDataController dataController;
+  final ReleaseRadarService? releaseRadarService;
   final LibraryIndexCache? libraryCache;
   final ArtworkPaletteService? paletteService;
   final List<SmartPlaylistItem> smartPlaylists;
@@ -33,6 +36,9 @@ class HomeStageView extends StatefulWidget {
   final VoidCallback? onOpenLibrarySettings;
   final VoidCallback? onOpenProviderSettings;
   final void Function(String albumId)? onOpenAlbumDetail;
+  final void Function(StreamingAlbum album)? onOpenStreamingAlbum;
+  final void Function(String artistName)? onOpenArtist;
+  final VoidCallback? onOpenReleaseRadar;
   final void Function(String playlistId)? onOpenSmartPlaylist;
   final VoidCallback? onOpenSmartPlaylists;
   final double initialScrollOffset;
@@ -44,6 +50,7 @@ class HomeStageView extends StatefulWidget {
     required this.preset,
     required this.audioService,
     required this.dataController,
+    this.releaseRadarService,
     this.libraryCache,
     this.paletteService,
     this.smartPlaylists = const [],
@@ -58,6 +65,9 @@ class HomeStageView extends StatefulWidget {
     this.onOpenLibrarySettings,
     this.onOpenProviderSettings,
     this.onOpenAlbumDetail,
+    this.onOpenStreamingAlbum,
+    this.onOpenArtist,
+    this.onOpenReleaseRadar,
     this.onOpenSmartPlaylist,
     this.onOpenSmartPlaylists,
     this.initialScrollOffset = 0.0,
@@ -111,6 +121,7 @@ class _HomeStageViewState extends State<HomeStageView> {
       HomeLayoutPreset.auraQuickResume => HomeLayoutAJ(
         audioService: widget.audioService,
         dataController: widget.dataController,
+        releaseRadarService: widget.releaseRadarService,
         libraryCache: widget.libraryCache,
         paletteService: widget.paletteService,
         auraFollowCover: widget.auraFollowCover,
@@ -119,11 +130,15 @@ class _HomeStageViewState extends State<HomeStageView> {
         onOpenAlbums: widget.onOpenAlbums,
         onOpenLibrary: widget.onOpenLibrary,
         onOpenAlbumDetail: widget.onOpenAlbumDetail,
+        onOpenStreamingAlbum: widget.onOpenStreamingAlbum,
+        onOpenArtist: widget.onOpenArtist,
+        onOpenReleaseRadar: widget.onOpenReleaseRadar,
         onOpenSmartPlaylist: widget.onOpenSmartPlaylist,
         onScrollOffsetChanged: widget.onScrollOffsetChanged,
       ),
       HomeLayoutPreset.classic => HomeDashboardView(
         audioService: widget.audioService,
+        releaseRadarService: widget.releaseRadarService,
         libraryCache: widget.libraryCache,
         smartPlaylists: effectiveSmartPlaylists,
         onOpenAlbums: widget.onOpenAlbums,
@@ -135,6 +150,9 @@ class _HomeStageViewState extends State<HomeStageView> {
         onOpenLibrarySettings: widget.onOpenLibrarySettings,
         onOpenProviderSettings: widget.onOpenProviderSettings,
         onOpenAlbumDetail: widget.onOpenAlbumDetail,
+        onOpenStreamingAlbum: widget.onOpenStreamingAlbum,
+        onOpenArtist: widget.onOpenArtist,
+        onOpenReleaseRadar: widget.onOpenReleaseRadar,
         onOpenSmartPlaylist: widget.onOpenSmartPlaylist,
         onOpenSmartPlaylists: widget.onOpenSmartPlaylists,
         initialScrollOffset: widget.initialScrollOffset,

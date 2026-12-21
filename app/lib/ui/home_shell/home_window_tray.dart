@@ -205,6 +205,7 @@ extension _HomeWindowTray on _HomeScreenState {
   Future<void> _performCleanExit() async {
     if (_isExiting) return;
     _isExiting = true;
+    _wakeLockCoordinator.releaseForExit();
     try {
       final baseState = _effectiveAudioService.currentState;
       var effectiveState = baseState;

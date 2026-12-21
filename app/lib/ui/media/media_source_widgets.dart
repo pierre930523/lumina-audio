@@ -1,33 +1,11 @@
-﻿import 'dart:io';
-
-import 'package:material_ui/material_ui.dart';
+﻿import 'package:material_ui/material_ui.dart';
 
 import '../../services/audio_service.dart';
 import '../../services/media_sources_controller.dart';
+import '../../services/platform/file_picker_service.dart';
+import '../../services/platform/platform_env.dart';
 import '../common/frosted_glass_container.dart';
 import '../theme/lumina_tokens.dart';
-
-Future<String?> _pickAudioFileNative() async {
-  if (!Platform.isWindows || Platform.environment.containsKey('FLUTTER_TEST')) {
-    return null;
-  }
-  try {
-    final res = await Process.run('powershell', [
-      '-NoProfile',
-      '-STA',
-      '-Command',
-      "Add-Type -AssemblyName System.Windows.Forms; "
-          "\$d = New-Object System.Windows.Forms.OpenFileDialog; "
-          "\$d.Filter = 'Audio Files|*.mp3;*.m4a;*.m4b;*.flac;*.wav;*.ogg;*.opus;*.aac|All Files|*.*'; "
-          "if (\$d.ShowDialog() -eq [System.Windows.Forms.DialogResult]::OK) { Write-Output \$d.FileName }",
-    ]);
-    if (res.exitCode == 0) {
-      final path = res.stdout.toString().trim();
-      if (path.isNotEmpty) return path;
-    }
-  } catch (_) {}
-  return null;
-}
 
 /// 通用「新增自訂來源」對話框（名稱 + 網址／本機路徑）。
 Future<void> showAddMediaSourceDialog(
@@ -133,17 +111,13 @@ Future<void> showAddMediaSourceDialog(
                           color: LuminaTokens.glassTextPrimary,
                         ),
                         onPressed: () async {
-                          final chosen = await _pickAudioFileNative();
+                          final chosen = await FilePickerService.instance
+                              .pickAudioFile(title: '選擇本機音訊檔案');
                           if (chosen != null) {
                             urlCtrl.text = chosen;
                             if (nameCtrl.text.trim().isEmpty) {
-                              final seg = chosen
-                                  .split(Platform.pathSeparator)
-                                  .last;
-                              nameCtrl.text = seg.replaceFirst(
-                                RegExp(r'\.[^.]+$'),
-                                '',
-                              );
+                              nameCtrl.text =
+                                  PlatformEnv.basenameWithoutExtension(chosen);
                             }
                           }
                         },

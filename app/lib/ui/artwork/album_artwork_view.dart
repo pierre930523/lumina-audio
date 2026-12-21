@@ -1,5 +1,3 @@
-import 'dart:io';
-
 import 'package:material_ui/material_ui.dart';
 
 import '../../main.dart';
@@ -8,6 +6,7 @@ import '../../models/streaming_models.dart';
 import '../../models/studio_models.dart';
 import '../../services/audio_service.dart';
 import '../../services/library_index_cache.dart';
+import '../../services/platform/platform_env.dart';
 import '../../services/streaming/streaming_provider.dart';
 import '../theme/lumina_glass_theme.dart';
 import '../theme/smooth_scroll.dart';

@@ -1,16 +1,14 @@
-import 'dart:io' show Platform;
-
-import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:material_ui/material_ui.dart';
+
+import '../../services/platform/platform_env.dart';
 
 /// Returns `true` when Glide Inertia smooth scrolling should be active
 /// (non-web desktop platforms: Windows, macOS, Linux, or forced in tests).
 bool isLuminaDesktopPlatform({bool? forceDesktop}) {
   if (forceDesktop != null) return forceDesktop;
-  if (kIsWeb) return false;
-  return Platform.isWindows || Platform.isMacOS || Platform.isLinux;
+  return PlatformEnv.isDesktop;
 }
 
 /// Computes an effective monotonic timestamp for pointer events, falling back

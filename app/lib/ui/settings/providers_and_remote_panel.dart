@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:io';
 
 import 'package:material_ui/material_ui.dart';
 
@@ -7,10 +6,12 @@ import '../../models/streaming_models.dart';
 import '../../models/streaming_provider_meta.dart';
 import '../../models/studio_models.dart';
 import '../../services/audio_service.dart';
+import '../../services/platform/platform_env.dart';
 import '../../services/streaming/secure_credential_store.dart';
 import '../../services/streaming/streaming_manager.dart';
 import '../../services/streaming/yt_dlp_service.dart';
 import '../theme/lumina_tokens.dart';
+import 'self_hosted_server_form.dart';
 import 'settings_widgets.dart';
 import 'streaming_login_dialog.dart';
 import 'third_party_licenses_dialog.dart';
@@ -74,14 +75,16 @@ class _ProvidersAndRemotePanelState extends State<ProvidersAndRemotePanel> {
     _streamingManager =
         widget.streamingManager ??
         StreamingManager(
-          credentialStore: Platform.environment.containsKey('FLUTTER_TEST')
+          credentialStore: PlatformEnv.isFlutterTest
               ? MemorySecureCredentialStore()
               : null,
+          sidecarLifecycleBinder: PlatformEnv.isFlutterTest
+              ? null
+              : widget.audioService.createSidecarLifecycleBinder(),
         );
     _ytDlpService = widget.ytDlpService ?? YtDlpService.instance;
     final skipAutoProbeInTest =
-        widget.ytDlpService == null &&
-        Platform.environment.containsKey('FLUTTER_TEST');
+        widget.ytDlpService == null && PlatformEnv.isFlutterTest;
     if (!_ytDlpService.isInitialized && !skipAutoProbeInTest) {
       unawaited(_ytDlpService.initialize());
     }
@@ -388,64 +391,7 @@ class _ProvidersAndRemotePanelState extends State<ProvidersAndRemotePanel> {
             _buildYtDlpEngineCard(),
 
             const SizedBox(height: LuminaTokens.spaceLg),
-
-            // Section 2: Network Shares
-            _buildSectionHeader(
-              icon: Icons.cloud_queue_rounded,
-              label: '網路共享資料庫',
-            ),
-            const SizedBox(height: LuminaTokens.spaceXs),
-            _buildProviderItem(
-              kind: 'web_dav',
-              name: 'WebDAV 遠端伺服器',
-              badgeColor: const Color(0xFF0D9488),
-              iconGlyph: const Icon(
-                Icons.cloud_outlined,
-                color: LuminaTokens.textPrimary,
-                size: 15,
-              ),
-              formBuilder: () => _buildSingleFieldForm(
-                inputKey: const Key('input_webdav_uri'),
-                buttonKey: const Key('btn_save_webdav'),
-                controller: _webdavUriCtrl,
-                labelText: 'WebDAV 伺服器位址（http(s)://...）',
-                buttonLabel: '儲存 WebDAV',
-                onSubmit: () => _submitSingleTokenProvider(
-                  kind: 'web_dav',
-                  controller: _webdavUriCtrl,
-                  emptyWarning: '請先輸入 WebDAV 伺服器位址',
-                  payloadBuilder: (v) => {'uri': v},
-                  successMessage: '已完成 WebDAV 遠端磁碟設定',
-                  activateAfterLogin: false,
-                ),
-              ),
-            ),
-            _buildProviderItem(
-              kind: 'smb',
-              name: 'SMB / NAS 網路芳鄰',
-              badgeColor: const Color(0xFFD97706),
-              iconGlyph: const Icon(
-                Icons.folder_shared_outlined,
-                color: LuminaTokens.textPrimary,
-                size: 15,
-              ),
-              formBuilder: () => _buildSingleFieldForm(
-                inputKey: const Key('input_smb_uri'),
-                buttonKey: const Key('btn_save_smb'),
-                controller: _smbUriCtrl,
-                labelText: 'SMB 網路芳鄰位址（smb://帳號:密碼@主機/共享目錄）',
-                buttonLabel: '儲存 SMB',
-                onSubmit: () => _submitSingleTokenProvider(
-                  kind: 'smb',
-                  controller: _smbUriCtrl,
-                  emptyWarning: '請先輸入 SMB 網路芳鄰位址',
-                  payloadBuilder: (v) => {'uri': v},
-                  successMessage: '已完成 SMB 網路芳鄰設定',
-                  activateAfterLogin: false,
-                ),
-              ),
-            ),
-
+            _buildNetworkAndServersSection(),
             const SizedBox(height: LuminaTokens.spaceLg),
 
             // Section 3: Dual-Mode & Remote Core Pairing

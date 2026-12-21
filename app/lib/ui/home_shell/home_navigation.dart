@@ -199,6 +199,7 @@ extension _HomeNavigation on _HomeScreenState {
     }
     _refreshState(() {
       _isNowPlayingExpanded = expanded;
+      _isNowPlayingExpandedNotifier.value = expanded;
       if (expanded) {
         _hasEverExpandedNowPlaying = true;
         _nowPlayingAnimController.forward();

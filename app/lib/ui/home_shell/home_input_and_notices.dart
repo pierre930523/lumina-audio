@@ -56,6 +56,18 @@ extension _HomeInputAndNotices on _HomeScreenState {
       );
   }
 
+  void _showSponsorBlockSkippedSnackBar(SkipSegment segment, String message) {
+    if (!mounted) return;
+    ScaffoldMessenger.maybeOf(context)
+      ?..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          duration: const Duration(seconds: 2),
+          content: Text(message),
+        ),
+      );
+  }
+
   void _showStreamingErrorSnackBar(
     TrackInfo track,
     String message,

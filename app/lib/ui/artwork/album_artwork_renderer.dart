@@ -79,8 +79,11 @@ extension _AlbumArtworkRenderer on _AlbumArtworkViewState {
 
     Widget imageContent;
     if (_resolvedCachePath != null && _resolvedCachePath!.isNotEmpty) {
-      imageContent = Image.file(
-        File(_resolvedCachePath!),
+      imageContent = Image(
+        image: PlatformFileAccess.localImageProvider(
+          _resolvedCachePath!,
+          cacheWidth: targetCacheWidth,
+        ),
         key: ValueKey('cover_file_${_resolvedCachePath!}'),
         width: widget.size,
         height: widget.size,
@@ -88,7 +91,6 @@ extension _AlbumArtworkRenderer on _AlbumArtworkViewState {
         gaplessPlayback: true,
         filterQuality: FilterQuality.high,
         isAntiAlias: true,
-        cacheWidth: targetCacheWidth,
         errorBuilder: (_, _, _) => _buildPlaceholder(context, radius),
       );
     } else if (_resolvedCoverUrl != null && _resolvedCoverUrl!.isNotEmpty) {

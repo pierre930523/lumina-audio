@@ -260,7 +260,7 @@ void main() {
     );
 
     testWidgets(
-      'Apple Music Hover FX mounts 32x32 ImageFiltered glow + frosted BackdropFilter buttons on hover, highlights Play on hover, and unmounts to 0 on exit',
+      'Apple Music Hover FX mounts 32x32 ImageFiltered glow + zero-BackdropFilter glass buttons on hover, highlights Play on hover, and unmounts to 0 on exit',
       (tester) async {
         tester.view.physicalSize = const Size(1280, 900);
         tester.view.devicePixelRatio = 1.0;
@@ -327,25 +327,30 @@ void main() {
         expect(resized.width, 32);
         expect(resized.height, 32);
 
-        // Frosted BackdropFilter Play & More buttons mount cleanly
+        // Liquid Glass Play & More buttons mount cleanly without offscreen BackdropFilter passes
         final playBtnFinder = find.byKey(const Key('album_card_play_alb-1'));
         final moreBtnFinder = find.byKey(const Key('album_card_more_alb-1'));
         expect(playBtnFinder, findsOneWidget);
         expect(moreBtnFinder, findsOneWidget);
-        expect(
+        expect(find.byType(BackdropFilter), findsNothing);
+        final playIdleContainer = tester.widget<Container>(
           find.descendant(
             of: playBtnFinder,
-            matching: find.byType(BackdropFilter),
+            matching: find.byType(Container),
           ),
-          findsOneWidget,
         );
-        expect(
+        final playIdleDec = playIdleContainer.decoration! as BoxDecoration;
+        expect(playIdleDec.shape, BoxShape.circle);
+        expect(playIdleDec.border, isNotNull);
+        final moreIdleContainer = tester.widget<Container>(
           find.descendant(
             of: moreBtnFinder,
-            matching: find.byType(BackdropFilter),
+            matching: find.byType(Container),
           ),
-          findsOneWidget,
         );
+        final moreIdleDec = moreIdleContainer.decoration! as BoxDecoration;
+        expect(moreIdleDec.shape, BoxShape.circle);
+        expect(moreIdleDec.border, isNotNull);
 
         // Hover Play button specifically -> ScaleTransition scales to 1.08 and color -> glassSwitchOnTrack
         await mouse.moveTo(tester.getCenter(playBtnFinder));

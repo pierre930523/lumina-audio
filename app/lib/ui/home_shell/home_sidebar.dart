@@ -18,6 +18,7 @@ class _NavItemSpec {
 
 const List<_NavItemSpec> _browseNavItems = [
   _NavItemSpec(tab: HomeTab.home, keyName: 'nav_tab_home', label: '主頁', icon: Icons.home_outlined, activeIcon: Icons.home_rounded),
+  _NavItemSpec(tab: HomeTab.releaseRadar, keyName: 'nav_tab_release_radar', label: '發行行事曆', icon: Icons.calendar_month_outlined, activeIcon: Icons.calendar_month_rounded),
   _NavItemSpec(tab: HomeTab.credits, keyName: 'nav_tab_credits', label: '關係圖', icon: Icons.account_tree_outlined, activeIcon: Icons.account_tree_rounded),
 ];
 

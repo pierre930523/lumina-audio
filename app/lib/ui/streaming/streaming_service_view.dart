@@ -10,6 +10,7 @@ import '../../services/listen_later_controller.dart';
 import '../../services/streaming/streaming_manager.dart';
 import '../../services/streaming/streaming_provider.dart';
 import '../artwork/streaming_cover_image.dart';
+import '../common/ai_music_badge.dart';
 import '../common/frosted_glass_container.dart';
 import '../common/track_context_menu.dart';
 import '../common/track_hover_prefetch.dart';

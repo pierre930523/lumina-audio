@@ -17,43 +17,56 @@ extension _AlbumCollectionCardParts on _AlbumCollectionCardState {
             onTap: widget.onPlayAlbum,
             child: ScaleTransition(
               scale: _playScaleAnimation,
-              child: ClipOval(
-                child: BackdropFilter(
-                  filter: ui.ImageFilter.blur(sigmaX: 10, sigmaY: 10),
-                  child: AnimatedBuilder(
-                    animation: _playHoverCurve,
-                    builder: (context, _) {
-                      final t = _playHoverCurve.value;
-                      final bgColor = Color.lerp(
-                        LuminaTokens.glassDrawerBg,
-                        LuminaTokens.glassSwitchOnTrack,
-                        t,
-                      )!;
-                      final borderColor = Color.lerp(
-                        LuminaTokens.glassCoverRim,
-                        LuminaTokens.glassSwitchOnTrack,
-                        t,
-                      )!;
-                      final iconColor = t >= 0.5
-                          ? LuminaTokens.onAccentDark
-                          : Colors.white;
-                      return Container(
-                        width: 36,
-                        height: 36,
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          color: bgColor,
-                          border: Border.all(color: borderColor, width: 1.0),
+              child: AnimatedBuilder(
+                animation: _playHoverCurve,
+                builder: (context, _) {
+                  final t = _playHoverCurve.value;
+                  final bgColor = Color.lerp(
+                    const Color(0xC212151C),
+                    LuminaTokens.glassSwitchOnTrack,
+                    t,
+                  )!;
+                  final borderColor = Color.lerp(
+                    LuminaTokens.glassCoverRim,
+                    LuminaTokens.glassSwitchOnTrack,
+                    t,
+                  )!;
+                  final iconColor = t >= 0.5
+                      ? LuminaTokens.onAccentDark
+                      : Colors.white;
+                  final sheenAlpha = (1.0 - t) * 0.16;
+                  return Container(
+                    width: 36,
+                    height: 36,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: bgColor,
+                      gradient: sheenAlpha > 0.005
+                          ? LinearGradient(
+                              begin: Alignment.topCenter,
+                              end: Alignment.bottomCenter,
+                              colors: [
+                                Colors.white.withValues(alpha: sheenAlpha),
+                                Colors.transparent,
+                              ],
+                            )
+                          : null,
+                      border: Border.all(color: borderColor, width: 1.0),
+                      boxShadow: const [
+                        BoxShadow(
+                          color: Color(0x52000000),
+                          blurRadius: 10,
+                          offset: Offset(0, 3),
                         ),
-                        child: Icon(
-                          Icons.play_arrow_rounded,
-                          size: 20,
-                          color: iconColor,
-                        ),
-                      );
-                    },
-                  ),
-                ),
+                      ],
+                    ),
+                    child: Icon(
+                      Icons.play_arrow_rounded,
+                      size: 20,
+                      color: iconColor,
+                    ),
+                  );
+                },
               ),
             ),
           ),
@@ -108,30 +121,40 @@ extension _AlbumCollectionCardParts on _AlbumCollectionCardState {
               key: Key('album_card_more_${widget.album.id}'),
               behavior: HitTestBehavior.opaque,
               onTap: () => _openMoreMenu(btnCtx),
-              child: ClipOval(
-                child: BackdropFilter(
-                  filter: ui.ImageFilter.blur(sigmaX: 10, sigmaY: 10),
-                  child: Container(
-                    width: 36,
-                    height: 36,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: _moreHovered
-                          ? LuminaTokens.glassPillHoverBg
-                          : LuminaTokens.glassDrawerBg,
-                      border: Border.all(
-                        color: _moreHovered
-                            ? LuminaTokens.glassSegmentSelectedBorder
-                            : LuminaTokens.glassCoverRim,
-                        width: 1.0,
-                      ),
-                    ),
-                    child: const Icon(
-                      Icons.more_horiz_rounded,
-                      size: 18,
-                      color: Colors.white,
-                    ),
+              child: Container(
+                width: 36,
+                height: 36,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: _moreHovered
+                      ? LuminaTokens.glassPillHoverBg
+                      : const Color(0xC212151C),
+                  gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: [
+                      Colors.white.withValues(alpha: _moreHovered ? 0.22 : 0.16),
+                      Colors.transparent,
+                    ],
                   ),
+                  border: Border.all(
+                    color: _moreHovered
+                        ? LuminaTokens.glassSegmentSelectedBorder
+                        : LuminaTokens.glassCoverRim,
+                    width: 1.0,
+                  ),
+                  boxShadow: const [
+                    BoxShadow(
+                      color: Color(0x52000000),
+                      blurRadius: 10,
+                      offset: Offset(0, 3),
+                    ),
+                  ],
+                ),
+                child: const Icon(
+                  Icons.more_horiz_rounded,
+                  size: 18,
+                  color: Colors.white,
                 ),
               ),
             ),

@@ -38,6 +38,9 @@ extension _HomeSettingsWorkspace on _HomeScreenState {
         scaleController: _scaleController,
         recommendationSettings: _recommendationSettings,
         librarySettings: _librarySettingsController,
+        scrobbleController: _playbackSession.scrobbleController,
+        sponsorBlockSettings: _playbackSession.sponsorBlockSettings,
+        aiFilterService: _playbackSession.aiMusicFilterService,
       ),
       HomeTab.appearance => AppearanceAndScalePanel(
         scaleController: _scaleController,

@@ -211,6 +211,34 @@ extension _ProvidersAndRemoteNetworkExt on _ProvidersAndRemotePanelState {
                         ),
                       )
                     else ...[
+                      if (_syncingKinds.contains(kind))
+                        const SizedBox(
+                          width: 28,
+                          height: 28,
+                          child: Center(
+                            child: SizedBox(
+                              width: 14,
+                              height: 14,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                color: LuminaTokens.textSecondary,
+                              ),
+                            ),
+                          ),
+                        )
+                      else
+                        IconButton(
+                          key: Key('btn_sync_$kind'),
+                          tooltip: '同步 $name 曲庫',
+                          visualDensity: VisualDensity.compact,
+                          style: LuminaSettingsStyles.iconButtonStyle(),
+                          onPressed: () => _syncRemoteProvider(kind, name),
+                          icon: const Icon(
+                            Icons.sync_rounded,
+                            size: 18,
+                            color: LuminaTokens.textSecondary,
+                          ),
+                        ),
                       IconButton(
                         key: Key('btn_logout_$kind'),
                         tooltip: '登出帳號',
@@ -321,6 +349,152 @@ extension _ProvidersAndRemoteNetworkExt on _ProvidersAndRemotePanelState {
           ),
         ],
       ),
+    );
+  }
+
+  Future<bool> _submitSelfHostedProvider(
+    String kind,
+    String displayName,
+    Map<String, dynamic> payload,
+  ) async {
+    final ok = await widget.audioService.configureProvider(kind, payload);
+    if (!mounted) return ok;
+    if (!ok) {
+      _updateState(() {
+        _statusIsError = true;
+        _status = '$displayName 設定或驗證失敗，請檢查伺服器位址與憑證';
+      });
+      return false;
+    }
+    await _loadProviders();
+    widget.onProvidersChanged?.call();
+    if (!mounted) return true;
+    _updateState(() {
+      _statusIsError = false;
+      _status = '已完成 $displayName 連線設定（憑證已安全存於系統 Keyring）';
+    });
+    return true;
+  }
+
+  Future<void> _syncRemoteProvider(String kind, String displayName) async {
+    if (_syncingKinds.contains(kind)) return;
+    _updateState(() => _syncingKinds.add(kind));
+    try {
+      final res = await widget.audioService.syncProvider(kind);
+      widget.onProvidersChanged?.call();
+      if (!mounted) return;
+      final tracksCount = res['tracks_count'] ?? 0;
+      _updateState(() {
+        _statusIsError = false;
+        _status = '已完成 $displayName 曲庫同步（共 $tracksCount 首曲目）';
+      });
+    } catch (e) {
+      if (!mounted) return;
+      _updateState(() {
+        _statusIsError = true;
+        _status = '$displayName 曲庫同步失敗：$e';
+      });
+    } finally {
+      if (mounted) _updateState(() => _syncingKinds.remove(kind));
+    }
+  }
+
+  Widget _buildNetworkAndServersSection() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _buildSectionHeader(
+          icon: Icons.cloud_queue_rounded,
+          label: '網路共享與自架音樂伺服器',
+        ),
+        const SizedBox(height: LuminaTokens.spaceXs),
+        _buildProviderItem(
+          kind: 'opensubsonic',
+          name: 'OpenSubsonic / Navidrome',
+          badgeColor: const Color(0xFF2563EB),
+          iconGlyph: const Icon(
+            Icons.dns_outlined,
+            color: LuminaTokens.textPrimary,
+            size: 15,
+          ),
+          formBuilder: () => SelfHostedServerForm(
+            kind: 'opensubsonic',
+            urlHint: 'OpenSubsonic / Navidrome 位址（https://music.example.com）',
+            onTestConnection: (cfg) =>
+                widget.audioService.testProviderConnection('opensubsonic', cfg),
+            onSave: (cfg) =>
+                _submitSelfHostedProvider('opensubsonic', 'OpenSubsonic', cfg),
+          ),
+        ),
+        _buildProviderItem(
+          kind: 'jellyfin',
+          name: 'Jellyfin 無損音樂庫',
+          badgeColor: const Color(0xFF7C3AED),
+          iconGlyph: const Icon(
+            Icons.podcasts_rounded,
+            color: LuminaTokens.textPrimary,
+            size: 15,
+          ),
+          formBuilder: () => SelfHostedServerForm(
+            kind: 'jellyfin',
+            urlHint: 'Jellyfin 伺服器位址（https://jellyfin.example.com）',
+            onTestConnection: (cfg) =>
+                widget.audioService.testProviderConnection('jellyfin', cfg),
+            onSave: (cfg) =>
+                _submitSelfHostedProvider('jellyfin', 'Jellyfin', cfg),
+          ),
+        ),
+        _buildProviderItem(
+          kind: 'web_dav',
+          name: 'WebDAV 遠端伺服器',
+          badgeColor: const Color(0xFF0D9488),
+          iconGlyph: const Icon(
+            Icons.cloud_outlined,
+            color: LuminaTokens.textPrimary,
+            size: 15,
+          ),
+          formBuilder: () => _buildSingleFieldForm(
+            inputKey: const Key('input_webdav_uri'),
+            buttonKey: const Key('btn_save_webdav'),
+            controller: _webdavUriCtrl,
+            labelText: 'WebDAV 伺服器位址（http(s)://...）',
+            buttonLabel: '儲存 WebDAV',
+            onSubmit: () => _submitSingleTokenProvider(
+              kind: 'web_dav',
+              controller: _webdavUriCtrl,
+              emptyWarning: '請先輸入 WebDAV 伺服器位址',
+              payloadBuilder: (v) => {'uri': v},
+              successMessage: '已完成 WebDAV 遠端磁碟設定',
+              activateAfterLogin: false,
+            ),
+          ),
+        ),
+        _buildProviderItem(
+          kind: 'smb',
+          name: 'SMB / NAS 網路芳鄰',
+          badgeColor: const Color(0xFFD97706),
+          iconGlyph: const Icon(
+            Icons.folder_shared_outlined,
+            color: LuminaTokens.textPrimary,
+            size: 15,
+          ),
+          formBuilder: () => _buildSingleFieldForm(
+            inputKey: const Key('input_smb_uri'),
+            buttonKey: const Key('btn_save_smb'),
+            controller: _smbUriCtrl,
+            labelText: 'SMB 網路芳鄰位址（smb://帳號:密碼@主機/共享目錄）',
+            buttonLabel: '儲存 SMB',
+            onSubmit: () => _submitSingleTokenProvider(
+              kind: 'smb',
+              controller: _smbUriCtrl,
+              emptyWarning: '請先輸入 SMB 網路芳鄰位址',
+              payloadBuilder: (v) => {'uri': v},
+              successMessage: '已完成 SMB 網路芳鄰設定',
+              activateAfterLogin: false,
+            ),
+          ),
+        ),
+      ],
     );
   }
 }

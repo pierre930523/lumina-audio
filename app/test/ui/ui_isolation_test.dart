@@ -25,6 +25,8 @@ void main() {
     final forbiddenPatterns = <RegExp>[
       RegExp(r"import\s+'dart:ffi'"),
       RegExp(r'import\s+"dart:ffi"'),
+      RegExp(r"import\s+'dart:io'"),
+      RegExp(r'import\s+"dart:io"'),
       RegExp(r'package:http/'),
       RegExp(r'\bHttpClient\b'),
       RegExp(r'\bWebSocket\b'),

@@ -67,14 +67,24 @@ extension _HomeLifecycle on _HomeScreenState {
       streamingManager: widget.streamingManager,
       recommendationSettings: widget.recommendationSettings,
       autoplayController: widget.autoplayController,
+      windowController: _windowController,
+      scaleController: _scaleController,
+      initialArgs: widget.initialArgs,
       onStreamingNotice: _showStreamingNoticeSnackBar,
       onStreamingError: _showStreamingErrorSnackBar,
+      onSponsorBlockSkipped: _showSponsorBlockSkippedSnackBar,
     );
     _streamingManager = _playbackSession.streamingManager;
     _streamingManager.addListener(_boundStreamingManagerChanged);
     _syncStreamingProvidersFromManager(notify: false);
     _recommendationSettings = _playbackSession.recommendationSettings;
     _effectiveAudioService = _playbackSession.effectiveAudioService;
+    _wakeLockCoordinator = WakeLockCoordinator(
+      audioService: _effectiveAudioService,
+      windowController: _windowController,
+      scaleController: _scaleController,
+      isNowPlayingExpandedNotifier: _isNowPlayingExpandedNotifier,
+    );
     _playlistService = SmartPlaylistService(_effectiveAudioService)..load();
     _bookmarksController = BookmarksController(_effectiveAudioService)..load();
     _listenLaterController = ListenLaterController(_effectiveAudioService)
@@ -90,8 +100,18 @@ extension _HomeLifecycle on _HomeScreenState {
       audioService: _effectiveAudioService,
       libraryCache: _libraryCache,
       playlistService: _playlistService,
+      aiMusicFilter: _playbackSession.aiMusicFilterService,
     );
     unawaited(_homeDataController.ensureLoaded());
+    _releaseRadarService = ReleaseRadarService(
+      audioService: _effectiveAudioService,
+      libraryCache: _libraryCache,
+      streamingManager: _streamingManager,
+      aiMusicFilter: _playbackSession.aiMusicFilterService,
+    );
+    if (!PlatformEnv.isFlutterTest) {
+      unawaited(_releaseRadarService.refresh());
+    }
     _searchController = UnifiedSearchController(
       audioService: _effectiveAudioService,
       libraryCache: _libraryCache,
@@ -197,6 +217,8 @@ extension _HomeLifecycle on _HomeScreenState {
     _headerScrimVisible.dispose();
     _measuredMiniPlayerHeight.dispose();
     _effectiveMiniPlayerClearance.dispose();
+    _wakeLockCoordinator.dispose();
+    _isNowPlayingExpandedNotifier.dispose();
     _unbindWindowController();
     _streamingManager.removeListener(_boundStreamingManagerChanged);
     _playbackSession.dispose();
@@ -220,6 +242,7 @@ extension _HomeLifecycle on _HomeScreenState {
       _scaleController.dispose();
     }
     _homeDataController.dispose();
+    _releaseRadarService.dispose();
     _playlistService.dispose();
     _bookmarksController.dispose();
     _listenLaterController.dispose();
@@ -266,6 +289,8 @@ extension _HomeLifecycle on _HomeScreenState {
       _syncTrayFromState(cur);
     }
 
+    if (!mounted || _isExiting) return;
+    await _playbackSession.handleStartupArgsIfNeeded();
     if (!mounted || _isExiting) return;
     try {
       await _streamingManager.initialize();

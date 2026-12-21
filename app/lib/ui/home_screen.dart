@@ -11,6 +11,7 @@ import '../models/home_layout_preset.dart';
 import '../models/nav_entry.dart';
 import '../models/playback_state.dart';
 import '../models/podcast_models.dart';
+import '../models/sponsorblock_models.dart';
 import '../models/streaming_models.dart';
 import '../models/streaming_provider_meta.dart';
 import '../models/studio_models.dart';
@@ -28,14 +29,17 @@ import '../services/listen_later_playback_tracker.dart';
 import '../services/now_playing_view_controller.dart';
 import '../services/playback/app_service_bootstrapper.dart';
 import '../services/playback_persistence_service.dart';
+import '../services/platform/platform_env.dart';
 import '../services/podcast_store.dart';
 import '../services/recommendation_settings_controller.dart';
+import '../services/release_radar_service.dart';
 import '../services/smart_playlist_service.dart';
 import '../services/streaming/autoplay_controller.dart';
 import '../services/streaming/oauth_helper.dart';
 import '../services/streaming/streaming_manager.dart';
 import '../services/ui_scale_controller.dart';
 import '../services/unified_search_controller.dart';
+import '../services/wake_lock_coordinator.dart';
 import '../shaders/shader_loader.dart';
 import 'albums/album_detail_page.dart';
 import 'albums/albums_and_credits_view.dart';
@@ -43,6 +47,7 @@ import 'artists/artist_detail_page.dart';
 import 'artists/artists_view.dart';
 import 'audiobooks/audiobooks_view.dart';
 import 'common/ambient_dynamic_background.dart';
+import 'common/ai_music_badge.dart';
 import 'common/bottom_player_bar_scope.dart';
 import 'common/desktop_window_caption.dart';
 import 'common/frosted_glass_container.dart';
@@ -52,6 +57,7 @@ import 'common/window_drag_bar.dart';
 import 'dsp/dsp_control_panel.dart';
 import 'folders/folders_view.dart';
 import 'home/home_stage_view.dart';
+import 'home/release_radar_view.dart';
 import 'home/widgets/top_ambient_aura.dart';
 import 'home_shell/bookmarks_menu_button.dart';
 import 'home_shell/home_layout_switcher_button.dart';
@@ -105,6 +111,7 @@ class HomeScreen extends StatefulWidget {
   final PodcastStore? podcastStore;
   final RecommendationSettingsController? recommendationSettings;
   final AutoplayController? autoplayController;
+  final List<String> initialArgs;
 
   const HomeScreen({
     super.key,
@@ -120,6 +127,7 @@ class HomeScreen extends StatefulWidget {
     this.podcastStore,
     this.recommendationSettings,
     this.autoplayController,
+    this.initialArgs = const <String>[],
   });
 
   @override
@@ -139,6 +147,8 @@ class _HomeScreenState extends State<HomeScreen>
   HomeTab _lastSettingsTab = HomeTab.general;
   bool _sidebarCollapsed = false;
   bool _isNowPlayingExpanded = false;
+  final ValueNotifier<bool> _isNowPlayingExpandedNotifier =
+      ValueNotifier<bool>(false);
   bool _hasEverExpandedNowPlaying = false;
   final ValueNotifier<double?> _measuredMiniPlayerHeight =
       ValueNotifier<double?>(null);
@@ -200,8 +210,10 @@ class _HomeScreenState extends State<HomeScreen>
   late final StreamingManager _streamingManager;
   late final RecommendationSettingsController _recommendationSettings;
   late final AudioService _effectiveAudioService;
+  late final WakeLockCoordinator _wakeLockCoordinator;
   late final UnifiedSearchController _searchController;
   late final HomeDashboardDataController _homeDataController;
+  late final ReleaseRadarService _releaseRadarService;
   HomeLayoutPreset _lastHomeLayoutPreset = HomeLayoutPreset.auraQuickResume;
   ThemeMode _lastThemeMode = ThemeMode.dark;
   bool _lastAuraFollowCover = true;
@@ -335,7 +347,7 @@ class _HomeScreenState extends State<HomeScreen>
   Widget build(BuildContext context) {
     final glass = LuminaGlassTheme.of(context);
     final preset = _scaleController.homeLayoutPreset;
-    return BottomPlayerBarScope(
+    Widget shell = BottomPlayerBarScope(
       clearanceListenable: _effectiveMiniPlayerClearance,
       child: TrackPrefetchScope(
         onPrefetchTrack: _playbackSession.requestHoverPrefetch,
@@ -440,5 +452,9 @@ class _HomeScreenState extends State<HomeScreen>
         ),
       ),
     );
+    final aiFilter = _playbackSession.aiMusicFilterService;
+    return aiFilter != null
+        ? AiMusicFilterScope(notifier: aiFilter, child: shell)
+        : shell;
   }
 }

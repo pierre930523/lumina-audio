@@ -317,6 +317,7 @@ class _LibraryOverflowDrawerState extends State<LibraryOverflowDrawer> {
     (
       title: '瀏覽與探索',
       items: [
+        (key: 'drawer_nav_release_radar', tab: HomeTab.releaseRadar, icon: Icons.calendar_month_outlined, activeIcon: Icons.calendar_month_rounded, label: '發行行事曆'),
         (key: 'drawer_nav_credits', tab: HomeTab.credits, icon: Icons.account_tree_outlined, activeIcon: Icons.account_tree_rounded, label: '關係圖'),
         (key: 'drawer_nav_smart_playlists', tab: HomeTab.smartPlaylists, icon: Icons.auto_awesome_outlined, activeIcon: Icons.auto_awesome_rounded, label: '智慧歌單'),
         (key: 'drawer_nav_listen_later', tab: HomeTab.listenLater, icon: Icons.watch_later_outlined, activeIcon: Icons.watch_later_rounded, label: '稍後收聽'),

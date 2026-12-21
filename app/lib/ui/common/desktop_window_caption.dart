@@ -1,9 +1,7 @@
-import 'dart:io';
-
-import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../services/desktop_window_controller.dart';
+import '../../services/platform/platform_env.dart';
 import '../theme/lumina_tokens.dart';
 
 /// Modern frameless window caption control buttons (Minimize, Maximize/Restore, Close).
@@ -107,9 +105,7 @@ class _DesktopWindowCaptionButtonsState
 
   @override
   Widget build(BuildContext context) {
-    if (kIsWeb) return const SizedBox.shrink();
-    if (!Platform.isWindows &&
-        !Platform.environment.containsKey('FLUTTER_TEST')) {
+    if (!PlatformEnv.showWindowsWindowCaption) {
       return const SizedBox.shrink();
     }
 

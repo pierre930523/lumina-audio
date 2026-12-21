@@ -4,13 +4,19 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../models/signal_path.dart';
 import '../../models/studio_models.dart';
+import '../../services/ai_music_filter_service.dart';
 import '../../services/audio_service.dart';
 import '../../services/library_settings_controller.dart';
 import '../../services/recommendation_settings_controller.dart';
+import '../../services/scrobble_controller.dart';
+import '../../services/sponsorblock_settings_controller.dart';
 import '../../services/ui_scale_controller.dart';
 import '../theme/lumina_tokens.dart';
+import 'ai_music_filter_settings_card.dart';
 import 'general_settings_cards.dart';
+import 'scrobbling_settings_card.dart';
 import 'settings_widgets.dart';
+import 'sponsorblock_settings_card.dart';
 
 export 'about_settings_panel.dart';
 
@@ -19,6 +25,9 @@ class GeneralSettingsPanel extends StatefulWidget {
   final UiScaleController scaleController;
   final RecommendationSettingsController? recommendationSettings;
   final LibrarySettingsController? librarySettings;
+  final ScrobbleController? scrobbleController;
+  final SponsorBlockSettingsController? sponsorBlockSettings;
+  final AiMusicFilterService? aiFilterService;
 
   const GeneralSettingsPanel({
     super.key,
@@ -26,6 +35,9 @@ class GeneralSettingsPanel extends StatefulWidget {
     required this.scaleController,
     this.recommendationSettings,
     this.librarySettings,
+    this.scrobbleController,
+    this.sponsorBlockSettings,
+    this.aiFilterService,
   });
 
   @override
@@ -233,6 +245,60 @@ class _GeneralSettingsPanelState extends State<GeneralSettingsPanel> {
                         audioService.setOnlineLyricsEnabled(v);
                       },
                     ),
+                    const Divider(color: LuminaTokens.glassCardDivider, height: 1),
+                    SettingsSwitchRow(
+                      key: const Key('switch_prevent_sleep_while_playing'),
+                      title: '播放時防止系統休眠',
+                      subtitle:
+                          '播放音樂時阻止電腦自動休眠，避免中斷 WASAPI Exclusive / ASIO DAC 輸出。',
+                      value: scaleController.preventSleepWhilePlaying,
+                      onChanged: scaleController.setPreventSleepWhilePlaying,
+                    ),
+                    const Divider(color: LuminaTokens.glassCardDivider, height: 1),
+                    SettingsSwitchRow(
+                      key: const Key('switch_keep_screen_awake_fullscreen'),
+                      title: '全螢幕與沉浸播放頁防止螢幕熄滅',
+                      subtitle:
+                          '播放音樂且視窗位於焦點、開啟全螢幕或展開歌詞／播放頁時保持螢幕常亮。',
+                      value: scaleController.keepScreenAwakeFullscreen,
+                      onChanged: scaleController.setKeepScreenAwakeFullscreen,
+                    ),
+                    const Divider(color: LuminaTokens.glassCardDivider, height: 1),
+                    SettingsSwitchRow(
+                      key: const Key('switch_system_media_controls'),
+                      title: '系統媒體控制與鎖定畫面／藍牙按鍵',
+                      subtitle:
+                          '於作業系統媒體中心顯示曲目與封面，並允許從鎖定畫面、鍵盤媒體鍵或藍牙耳機控制播放。',
+                      value: scaleController.enableSystemMediaControls,
+                      onChanged: scaleController.setEnableSystemMediaControls,
+                    ),
+                  ],
+                ),
+                const SizedBox(height: LuminaTokens.spaceMd),
+                SettingsGroupCard(
+                  title: 'Discord 動態狀態 (Rich Presence)',
+                  description:
+                      '在 Discord 個人狀態顯示目前聆聽曲目、專輯封面與播放進度；本機與 NAS 音檔會自動查詢公開封面。',
+                  children: [
+                    SettingsSwitchRow(
+                      key: const Key('switch_discord_rpc_enabled'),
+                      title: '顯示 Discord 動態狀態',
+                      subtitle:
+                          '透過本機 Discord IPC 同步正在聆聽的曲目、藝人、專輯與播放進度。',
+                      value: scaleController.enableDiscordRpc,
+                      onChanged: scaleController.setEnableDiscordRpc,
+                    ),
+                    const Divider(color: LuminaTokens.glassCardDivider, height: 1),
+                    SettingsSwitchRow(
+                      key: const Key('switch_discord_show_platform'),
+                      title: '顯示播放來源平台名稱',
+                      subtitle:
+                          '於 Discord 動態狀態一併顯示來源平台（例如 Qobuz、Tidal、YouTube Music 或本機音樂庫）。',
+                      value: scaleController.discordShowPlatformSource,
+                      onChanged: scaleController.enableDiscordRpc
+                          ? scaleController.setDiscordShowPlatformSource
+                          : null,
+                    ),
                   ],
                 ),
                 const SizedBox(height: LuminaTokens.spaceMd),
@@ -241,6 +307,23 @@ class _GeneralSettingsPanelState extends State<GeneralSettingsPanel> {
                   const SizedBox(height: LuminaTokens.spaceMd),
                   _buildRecommendationAutoplayCard(
                     widget.recommendationSettings!,
+                  ),
+                  const SizedBox(height: LuminaTokens.spaceMd),
+                  AiMusicFilterSettingsCard(
+                    recommendationSettings: widget.recommendationSettings!,
+                    aiFilterService: widget.aiFilterService,
+                  ),
+                ],
+                if (widget.scrobbleController != null) ...[
+                  const SizedBox(height: LuminaTokens.spaceMd),
+                  ScrobblingSettingsCard(
+                    controller: widget.scrobbleController!,
+                  ),
+                ],
+                if (widget.sponsorBlockSettings != null) ...[
+                  const SizedBox(height: LuminaTokens.spaceMd),
+                  SponsorBlockSettingsCard(
+                    controller: widget.sponsorBlockSettings!,
                   ),
                 ],
                 const SizedBox(height: LuminaTokens.spaceMd),

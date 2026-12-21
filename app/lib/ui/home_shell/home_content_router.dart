@@ -121,6 +121,7 @@ extension _HomeContentRouter on _HomeScreenState {
               preset: currentPreset,
               audioService: _effectiveAudioService,
               dataController: _homeDataController,
+              releaseRadarService: _releaseRadarService,
               libraryCache: _libraryCache,
               paletteService: _paletteService,
               smartPlaylists: _playlistService.playlists,
@@ -138,6 +139,9 @@ extension _HomeContentRouter on _HomeScreenState {
               onOpenLibrarySettings: () => _selectTab(HomeTab.librarySettings),
               onOpenProviderSettings: () => _selectTab(HomeTab.settings),
               onOpenAlbumDetail: _openAlbumDetail,
+              onOpenStreamingAlbum: _openStreamingAlbum,
+              onOpenArtist: _openArtist,
+              onOpenReleaseRadar: () => _selectTab(HomeTab.releaseRadar),
               onOpenSmartPlaylist: _openSmartPlaylist,
               onOpenSmartPlaylists: () => _selectTab(HomeTab.smartPlaylists),
             );
@@ -295,6 +299,14 @@ extension _HomeContentRouter on _HomeScreenState {
               onTitleChanged: _onDetailTitleChanged,
             ),
             HomeTab.radio => RadioView(audioService: _effectiveAudioService),
+            HomeTab.releaseRadar => ReleaseRadarView(
+              service: _releaseRadarService,
+              audioService: _effectiveAudioService,
+              libraryCache: _libraryCache,
+              onOpenLocalAlbum: _openAlbumDetail,
+              onOpenStreamingAlbum: _openStreamingAlbum,
+              onOpenArtist: _openArtist,
+            ),
             HomeTab.search => StreamBuilder<PlaybackState>(
               stream: _effectiveAudioService.stateStream,
               initialData: _effectiveAudioService.currentState,

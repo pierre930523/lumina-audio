@@ -339,10 +339,8 @@ extension _AmbientArtworkLoader on _AmbientDynamicBackgroundState {
   Future<ui.Image?> _decodeFileImage(String filePath) async {
     ui.Codec? codec;
     try {
-      final file = File(filePath);
-      if (!await file.exists()) return null;
-      final bytes = await file.readAsBytes();
-      if (bytes.isEmpty) return null;
+      final bytes = await PlatformFileAccess.readBytesIfExists(filePath);
+      if (bytes == null || bytes.isEmpty) return null;
       codec = await ui.instantiateImageCodec(
         bytes,
         targetWidth: _AmbientDynamicBackgroundState._coverDecodeTargetWidth,

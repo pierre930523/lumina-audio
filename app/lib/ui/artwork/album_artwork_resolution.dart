@@ -142,7 +142,7 @@ extension _AlbumArtworkResolution on _AlbumArtworkViewState {
         // Verify local file path off the build() path via microtask.
         Future.microtask(() {
           if (!mounted || token != _resolveToken) return;
-          if (File(directUrl).existsSync()) {
+          if (PlatformFileAccess.existsSync(directUrl)) {
             if (targetId != null && cache != null) {
               cache.setArtworkPathSync(
                 targetId,
@@ -345,7 +345,9 @@ extension _AlbumArtworkResolution on _AlbumArtworkViewState {
       if (!mounted || token != _resolveToken) return false;
       if (res != null && res['found'] == true) {
         final cp = res['cache_path']?.toString();
-        if (cp != null && cp.isNotEmpty && File(cp).existsSync()) {
+        if (cp != null &&
+            cp.isNotEmpty &&
+            PlatformFileAccess.existsSync(cp)) {
           if (cp != _resolvedCachePath) {
             _setState(() {
               _resolvedCachePath = cp;

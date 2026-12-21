@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../models/playback_state.dart';
 import '../../services/audio_service.dart';
 import '../../services/library_index_cache.dart';
+import '../common/ai_music_badge.dart';
 import '../common/preference_toggle_button.dart';
 import '../common/track_context_menu.dart';
 import '../common/track_hover_prefetch.dart';
@@ -133,6 +134,7 @@ class LibraryTrackRow extends StatelessWidget {
                     const SizedBox(width: 8),
                     const BannedStatusPill(),
                   ],
+                  AiSuspectedBadge.forTrack(track),
                 ],
               ),
               subtitle: Text(

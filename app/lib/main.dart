@@ -113,10 +113,10 @@ void _configureImageCache() {
   imageCache.maximumSizeBytes = 80 << 20;
 }
 
-void main() {
+void main(List<String> args) {
   WidgetsFlutterBinding.ensureInitialized();
   _configureImageCache();
-  runApp(const LuminaApp());
+  runApp(LuminaApp(initialArgs: args));
 }
 
 class LuminaApp extends StatefulWidget {
@@ -124,6 +124,7 @@ class LuminaApp extends StatefulWidget {
   final UiScaleController? uiScaleController;
   final NowPlayingViewController? nowPlayingController;
   final ArtworkPaletteService? artworkPaletteService;
+  final List<String> initialArgs;
 
   const LuminaApp({
     super.key,
@@ -131,6 +132,7 @@ class LuminaApp extends StatefulWidget {
     this.uiScaleController,
     this.nowPlayingController,
     this.artworkPaletteService,
+    this.initialArgs = const <String>[],
   });
 
   @override
@@ -273,6 +275,7 @@ class _LuminaAppState extends State<LuminaApp> with WidgetsBindingObserver {
             uiScaleController: _scaleController,
             nowPlayingController: widget.nowPlayingController,
             artworkPaletteService: widget.artworkPaletteService,
+            initialArgs: widget.initialArgs,
           ),
         );
       },

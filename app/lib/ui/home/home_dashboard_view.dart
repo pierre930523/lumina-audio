@@ -4,15 +4,19 @@ import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
 
 import '../../models/playback_state.dart';
+import '../../models/streaming_models.dart';
 import '../../models/studio_models.dart';
 import '../../services/audio_service.dart';
 import '../../services/library_index_cache.dart';
+import '../../services/release_radar_service.dart';
 import '../artwork/album_artwork_view.dart';
+import '../common/ai_music_badge.dart';
 import '../common/frosted_glass_container.dart';
 import '../common/track_context_menu.dart';
 import '../common/track_hover_prefetch.dart';
 import '../theme/lumina_tokens.dart';
 import '../theme/smooth_scroll.dart';
+import 'widgets/release_radar_strip.dart';
 
 part 'home_dashboard_cards.dart';
 part 'home_dashboard_queue_and_pills.dart';
@@ -20,6 +24,7 @@ part 'home_dashboard_sections.dart';
 
 class HomeDashboardView extends StatefulWidget {
   final AudioService audioService;
+  final ReleaseRadarService? releaseRadarService;
   final LibraryIndexCache? libraryCache;
   final List<SmartPlaylistItem> smartPlaylists;
   final VoidCallback onOpenAlbums;
@@ -31,6 +36,9 @@ class HomeDashboardView extends StatefulWidget {
   final VoidCallback? onOpenLibrarySettings;
   final VoidCallback? onOpenProviderSettings;
   final void Function(String albumId)? onOpenAlbumDetail;
+  final void Function(StreamingAlbum album)? onOpenStreamingAlbum;
+  final void Function(String artistName)? onOpenArtist;
+  final VoidCallback? onOpenReleaseRadar;
   final void Function(String playlistId)? onOpenSmartPlaylist;
   final VoidCallback? onOpenSmartPlaylists;
   final double initialScrollOffset;
@@ -39,6 +47,7 @@ class HomeDashboardView extends StatefulWidget {
   const HomeDashboardView({
     super.key,
     required this.audioService,
+    this.releaseRadarService,
     this.libraryCache,
     this.smartPlaylists = const [],
     required this.onOpenAlbums,
@@ -50,6 +59,9 @@ class HomeDashboardView extends StatefulWidget {
     this.onOpenLibrarySettings,
     this.onOpenProviderSettings,
     this.onOpenAlbumDetail,
+    this.onOpenStreamingAlbum,
+    this.onOpenArtist,
+    this.onOpenReleaseRadar,
     this.onOpenSmartPlaylist,
     this.onOpenSmartPlaylists,
     this.initialScrollOffset = 0.0,
@@ -287,6 +299,19 @@ class _HomeDashboardViewState extends State<HomeDashboardView> {
                       _buildRecommendedSection(tracks),
                       const SizedBox(height: 24),
                       _buildQuickQueueCard(tracks),
+                    ],
+                    if (widget.releaseRadarService != null &&
+                        (widget.releaseRadarService!.hasReleases ||
+                            widget.onOpenReleaseRadar != null)) ...[
+                      const SizedBox(height: 28),
+                      ReleaseRadarStrip(
+                        service: widget.releaseRadarService!,
+                        audioService: widget.audioService,
+                        onOpenAll: widget.onOpenReleaseRadar,
+                        onOpenLocalAlbum: widget.onOpenAlbumDetail,
+                        onOpenStreamingAlbum: widget.onOpenStreamingAlbum,
+                        onOpenArtist: widget.onOpenArtist,
+                      ),
                     ],
                   ],
                 ),

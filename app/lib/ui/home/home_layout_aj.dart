@@ -3,11 +3,13 @@ import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 
+import '../../models/streaming_models.dart';
 import '../../models/studio_models.dart';
 import '../../services/artwork_palette_service.dart';
 import '../../services/audio_service.dart';
 import '../../services/home_dashboard_data_controller.dart';
 import '../../services/library_index_cache.dart';
+import '../../services/release_radar_service.dart';
 import '../artwork/album_artwork_view.dart';
 import '../common/frosted_glass_container.dart';
 import '../common/track_context_menu.dart';
@@ -17,6 +19,7 @@ import '../theme/smooth_scroll.dart';
 import 'widgets/minimal_album_card.dart';
 import 'widgets/minimal_album_row.dart'
     show MinimalAlbumRow, buildWithBottomPlayerClearance;
+import 'widgets/release_radar_strip.dart';
 
 /// Preset AJ「光暈快速續播」: 2x3 frameless quick-resume shortcut grid and a
 /// clean single-row discovery showcase floating directly over the full-viewport
@@ -24,6 +27,7 @@ import 'widgets/minimal_album_row.dart'
 class HomeLayoutAJ extends StatefulWidget {
   final AudioService audioService;
   final HomeDashboardDataController dataController;
+  final ReleaseRadarService? releaseRadarService;
   final LibraryIndexCache? libraryCache;
   final ArtworkPaletteService? paletteService;
   final bool auraFollowCover;
@@ -32,6 +36,9 @@ class HomeLayoutAJ extends StatefulWidget {
   final VoidCallback onOpenAlbums;
   final VoidCallback onOpenLibrary;
   final void Function(String albumId)? onOpenAlbumDetail;
+  final void Function(StreamingAlbum album)? onOpenStreamingAlbum;
+  final void Function(String artistName)? onOpenArtist;
+  final VoidCallback? onOpenReleaseRadar;
   final void Function(String playlistId)? onOpenSmartPlaylist;
   final ValueChanged<double>? onScrollOffsetChanged;
 
@@ -39,6 +46,7 @@ class HomeLayoutAJ extends StatefulWidget {
     super.key,
     required this.audioService,
     required this.dataController,
+    this.releaseRadarService,
     this.libraryCache,
     this.paletteService,
     this.auraFollowCover = true,
@@ -47,6 +55,9 @@ class HomeLayoutAJ extends StatefulWidget {
     required this.onOpenAlbums,
     required this.onOpenLibrary,
     this.onOpenAlbumDetail,
+    this.onOpenStreamingAlbum,
+    this.onOpenArtist,
+    this.onOpenReleaseRadar,
     this.onOpenSmartPlaylist,
     this.onScrollOffsetChanged,
   });
@@ -123,6 +134,20 @@ class _HomeLayoutAJState extends State<HomeLayoutAJ> {
                               _buildQuickResumeSection(glass, quickItems),
                               const SizedBox(height: 36),
                               _buildExploreSection(glass, exploreItems),
+                              if (widget.releaseRadarService != null &&
+                                  (widget.releaseRadarService!.hasReleases ||
+                                      widget.onOpenReleaseRadar != null)) ...[
+                                const SizedBox(height: 32),
+                                ReleaseRadarStrip(
+                                  service: widget.releaseRadarService!,
+                                  audioService: widget.audioService,
+                                  onOpenAll: widget.onOpenReleaseRadar,
+                                  onOpenLocalAlbum: widget.onOpenAlbumDetail,
+                                  onOpenStreamingAlbum:
+                                      widget.onOpenStreamingAlbum,
+                                  onOpenArtist: widget.onOpenArtist,
+                                ),
+                              ],
                             ],
                           ),
                         ),

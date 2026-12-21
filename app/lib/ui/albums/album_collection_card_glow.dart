@@ -23,13 +23,15 @@ extension _AlbumCollectionCardGlow on _AlbumCollectionCardState {
   Widget _buildGlowSource(double side) {
     final cachePath = _resolvedCachePath;
     if (cachePath != null && cachePath.isNotEmpty) {
-      return Image.file(
-        File(cachePath),
+      return Image(
+        image: PlatformFileAccess.localImageProvider(
+          cachePath,
+          cacheWidth: 32,
+          cacheHeight: 32,
+        ),
         width: side,
         height: side,
         fit: BoxFit.cover,
-        cacheWidth: 32,
-        cacheHeight: 32,
         filterQuality: FilterQuality.low,
         gaplessPlayback: true,
         errorBuilder: (_, _, _) => _buildFallbackGlowBox(side),

@@ -9,14 +9,21 @@ extension _StreamingExploreTracksTabs on _StreamingServiceViewState {
     final recError = sm?.recommendationErrorFor(kind);
     final query = _filterCtrl.text.trim().toLowerCase();
 
-    final recAlbums = _filterAlbums(
+    final aiFilter = AiMusicFilterScope.maybeOf(context);
+    final rawRecAlbums = _filterAlbums(
       rec?.albums ?? const <StreamingAlbum>[],
       query,
     );
-    final recTracks = _filterTracks(
+    final rawRecTracks = _filterTracks(
       rec?.tracks ?? const <TrackInfo>[],
       query,
     );
+    final recAlbums = (aiFilter != null && aiFilter.filterEnabled)
+        ? aiFilter.filterStreamingAlbums(rawRecAlbums)
+        : rawRecAlbums;
+    final recTracks = (aiFilter != null && aiFilter.filterEnabled)
+        ? aiFilter.filterTracks(rawRecTracks)
+        : rawRecTracks;
 
     final slivers = <Widget>[
       SliverToBoxAdapter(

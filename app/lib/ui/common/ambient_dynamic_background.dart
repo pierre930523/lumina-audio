@@ -1,6 +1,5 @@
 import 'dart:async';
 import 'dart:collection';
-import 'dart:io';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
@@ -10,6 +9,7 @@ import '../../models/playback_state.dart';
 import '../../services/artwork_palette_service.dart';
 import '../../services/audio_service.dart';
 import '../../services/library_index_cache.dart';
+import '../../services/platform/platform_env.dart';
 import '../../services/streaming/streaming_provider.dart';
 import '../../shaders/mesh_fluid_painter.dart';
 import '../theme/lumina_glass_theme.dart';

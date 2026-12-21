@@ -1,8 +1,8 @@
-import 'dart:io';
 import 'dart:math' as math;
 
-import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
+
+import '../../services/platform/platform_env.dart';
 
 /// Dynamic, ultra-low-opacity ambient waveform rhythm bar positioned along
 /// the bottom of the Now Playing stage. Gently dances during playback and
@@ -33,8 +33,7 @@ class _DynamicWaveformBarState extends State<DynamicWaveformBar>
   double _motionFactor = 0.0;
 
   bool get _shouldAnimate {
-    if (kIsWeb) return widget.isPlaying;
-    if (Platform.environment.containsKey('FLUTTER_TEST')) return false;
+    if (PlatformEnv.isFlutterTest) return false;
     return widget.isPlaying;
   }
 

@@ -256,6 +256,10 @@ extension _HomeDashboardSections on _HomeDashboardViewState {
   }
 
   Widget _buildRecommendedSection(List<TrackInfo> tracks) {
+    final aiFilter = AiMusicFilterScope.maybeOf(context);
+    final candidateTracks = (aiFilter != null && aiFilter.filterEnabled)
+        ? aiFilter.filterTracks(tracks)
+        : tracks;
     final playlists = widget.smartPlaylists;
     final items = <({
       String? playlistId,
@@ -271,7 +275,10 @@ extension _HomeDashboardSections on _HomeDashboardViewState {
       for (var i = 0; i < math.min(3, playlists.length); i++) {
         final sp = playlists[i];
         final eval = _smartPlaylistEvals[sp.id];
-        final matched = eval?.tracks ?? const <TrackInfo>[];
+        final rawMatched = eval?.tracks ?? const <TrackInfo>[];
+        final matched = (aiFilter != null && aiFilter.filterEnabled)
+            ? aiFilter.filterTracks(rawMatched)
+            : rawMatched;
         final count = eval?.totalMatched ?? matched.length;
         final curated = _HomeDashboardViewState
             ._curatedSets[i % _HomeDashboardViewState._curatedSets.length];
@@ -291,7 +298,7 @@ extension _HomeDashboardSections on _HomeDashboardViewState {
       for (var i = 0; i < _HomeDashboardViewState._curatedSets.length; i++) {
         final preset = _HomeDashboardViewState._curatedSets[i];
         TrackInfo? matched;
-        for (final t in tracks) {
+        for (final t in candidateTracks) {
           final hay = '${t.title} ${t.artist} ${t.album} ${t.genre ?? ''}'
               .toLowerCase();
           if (preset.keywords.any(hay.contains)) {
@@ -299,7 +306,9 @@ extension _HomeDashboardSections on _HomeDashboardViewState {
             break;
           }
         }
-        matched ??= tracks.isNotEmpty ? tracks[i % tracks.length] : null;
+        matched ??= candidateTracks.isNotEmpty
+            ? candidateTracks[i % candidateTracks.length]
+            : null;
         items.add((
           playlistId: null,
           title: preset.title,
