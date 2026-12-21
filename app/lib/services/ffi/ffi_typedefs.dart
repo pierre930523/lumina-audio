@@ -15,6 +15,40 @@ typedef LuminaVisualizerGetBandsDart = int Function(
   int,
 );
 
+final class LuminaPlaybackFastStateStruct extends ffi.Struct {
+  @ffi.Int32()
+  external int status;
+  @ffi.Uint8()
+  external int isSeeking;
+  @ffi.Uint8()
+  external int deviceLost;
+  @ffi.Uint8()
+  external int hasError;
+  @ffi.Uint8()
+  external int standbyReady;
+  @ffi.Uint64()
+  external int positionMs;
+  @ffi.Uint64()
+  external int durationMs;
+  @ffi.Uint64()
+  external int playbackEpoch;
+  @ffi.Uint64()
+  external int seekEpoch;
+  @ffi.Uint64()
+  external int swapGeneration;
+  @ffi.Uint64()
+  external int playRequestId;
+  @ffi.Uint64()
+  external int loadedRequestId;
+}
+
+typedef _LuminaPlaybackGetFastStateNative = ffi.Int32 Function(
+  ffi.Pointer<LuminaPlaybackFastStateStruct>,
+);
+typedef _LuminaPlaybackGetFastStateDart = int Function(
+  ffi.Pointer<LuminaPlaybackFastStateStruct>,
+);
+
 typedef _LuminaVoidIntNative = ffi.Int32 Function();
 typedef _LuminaVoidIntDart = int Function();
 
@@ -93,6 +127,15 @@ typedef _LuminaStrStrIntNative = ffi.Int32 Function(
   ffi.Pointer<ffi.Uint8>,
 );
 typedef _LuminaStrStrIntDart = int Function(
+  ffi.Pointer<ffi.Uint8>,
+  ffi.Pointer<ffi.Uint8>,
+);
+
+typedef _LuminaStrStrPtrNative = ffi.Pointer<ffi.Uint8> Function(
+  ffi.Pointer<ffi.Uint8>,
+  ffi.Pointer<ffi.Uint8>,
+);
+typedef _LuminaStrStrPtrDart = ffi.Pointer<ffi.Uint8> Function(
   ffi.Pointer<ffi.Uint8>,
   ffi.Pointer<ffi.Uint8>,
 );
@@ -186,6 +229,33 @@ typedef _LuminaSetScanProgressCbNative = ffi.Int32 Function(
 );
 typedef _LuminaSetScanProgressCbDart = int Function(
   ffi.Pointer<ffi.NativeFunction<_LuminaScanProgressCbNative>>,
+);
+
+typedef _LuminaMediaEventCbNative = ffi.Void Function(ffi.Pointer<ffi.Uint8>);
+typedef _LuminaMediaSetEventCbNative = ffi.Int32 Function(
+  ffi.Pointer<ffi.NativeFunction<_LuminaMediaEventCbNative>>,
+);
+typedef _LuminaMediaSetEventCbDart = int Function(
+  ffi.Pointer<ffi.NativeFunction<_LuminaMediaEventCbNative>>,
+);
+
+typedef _LuminaIpcRequestCbNative = ffi.Void Function(
+  ffi.Uint64,
+  ffi.Pointer<ffi.Uint8>,
+);
+typedef _LuminaIpcSetRequestCbNative = ffi.Int32 Function(
+  ffi.Pointer<ffi.NativeFunction<_LuminaIpcRequestCbNative>>,
+);
+typedef _LuminaIpcSetRequestCbDart = int Function(
+  ffi.Pointer<ffi.NativeFunction<_LuminaIpcRequestCbNative>>,
+);
+typedef _LuminaIpcCompleteNative = ffi.Int32 Function(
+  ffi.Uint64,
+  ffi.Pointer<ffi.Uint8>,
+);
+typedef _LuminaIpcCompleteDart = int Function(
+  int,
+  ffi.Pointer<ffi.Uint8>,
 );
 
 typedef _LuminaWatchAddNative = ffi.Pointer<ffi.Uint8> Function(

@@ -5,6 +5,9 @@ import 'dart:math';
 
 import 'package:flutter/foundation.dart';
 
+import 'sidecar_lifecycle_binder.dart';
+import 'streaming_logger.dart';
+
 part 'ffmpeg_proxy/ffmpeg_proxy_models.dart';
 part 'ffmpeg_proxy/ffmpeg_stream_handler.dart';
 
@@ -24,6 +27,7 @@ class FfmpegAudioProxy {
   final YtDlpProcessStarter _processStarter;
   final Future<HttpServer> Function() _serverFactory;
   final Random _random;
+  SidecarLifecycleBinder? _lifecycleBinder;
 
   HttpServer? _server;
   Future<HttpServer>? _bindFuture;
@@ -43,9 +47,15 @@ class FfmpegAudioProxy {
     YtDlpProcessStarter? processStarter,
     Future<HttpServer> Function()? serverFactory,
     Random? random,
+    this._lifecycleBinder,
   }) : _processStarter = processStarter ?? Process.start,
        _serverFactory = serverFactory ?? _defaultBindLoopback,
        _random = random ?? Random.secure();
+
+  /// Attaches or replaces the platform child-process lifecycle binder.
+  void setLifecycleBinder(SidecarLifecycleBinder? binder) {
+    _lifecycleBinder = binder;
+  }
 
   static Future<HttpServer> _defaultBindLoopback() =>
       HttpServer.bind(InternetAddress.loopbackIPv4, 0);
@@ -212,7 +222,7 @@ class FfmpegAudioProxy {
       server.listen(
         (request) => unawaited(_handleRequest(request)),
         onError: (Object error, StackTrace stack) {
-          debugPrint('[FfmpegAudioProxy] Server error: $error');
+          StreamingLogger.error('FfmpegAudioProxy', 'Server error: $error');
         },
       );
       return server;

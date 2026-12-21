@@ -10,6 +10,7 @@
 #include <string>
 
 #include "external_music_host.h"
+#include "taskbar_controller.h"
 #include "webview_auth_window.h"
 #include "win32_window.h"
 
@@ -83,6 +84,9 @@ class FlutterWindow : public Win32Window {
 
   // Embedded WebView2 OAuth/cookie capture window.
   std::unique_ptr<WebViewAuthWindow> webview_auth_window_;
+
+  // Windows taskbar thumbnail toolbar & progress bar controller.
+  TaskbarController taskbar_controller_;
 };
 
 #endif  // RUNNER_FLUTTER_WINDOW_H_

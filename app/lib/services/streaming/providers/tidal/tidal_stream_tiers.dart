@@ -150,8 +150,9 @@ extension _TidalStreamTiers on TidalProvider {
         lastStatusCode = statusCode;
       }
       onTierFailed(tier, message);
-      debugPrint(
-        '[Tidal Play] track=$trackId tier=$tier failed ($message); trying next tier',
+      StreamingLogger.warn(
+        'Tidal Play',
+        'track=$trackId tier=$tier failed ($message); trying next tier',
       );
     }
 

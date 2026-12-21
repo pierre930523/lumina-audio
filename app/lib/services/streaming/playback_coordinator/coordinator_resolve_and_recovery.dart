@@ -187,8 +187,9 @@ extension _CoordinatorResolveSpecExt on StreamingPlaybackCoordinator {
             _storeSpecCache(track, resolvedSpec);
           }
         }
-        debugPrint(
-          '[StreamResolve] key=${key.providerId}:${key.trackId} '
+        StreamingLogger.debug(
+          'StreamResolve',
+          'key=${key.providerId}:${key.trackId} '
           'leg=${cachedSpec != null ? 'l1_cache' : key.providerId} '
           'resolve_ms=${resolveSw.elapsedMilliseconds}',
         );

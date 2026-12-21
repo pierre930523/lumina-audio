@@ -1,61 +1,15 @@
 import 'dart:async';
-import 'dart:ffi' as ffi;
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 
 import 'ffmpeg_audio_proxy.dart' show YtDlpProcessStarter;
+import 'sidecar_lifecycle_binder.dart';
+import 'streaming_logger.dart';
 
-typedef _SidecarAssignJobNative = ffi.Int32 Function(ffi.Uint32);
-typedef _SidecarAssignJobDart = int Function(int);
+export 'sidecar_lifecycle_binder.dart';
 
 typedef SidecarHealthChecker = Future<bool> Function(Uri baseUri);
-
-/// Platform lifecycle binder attaching a spawned sidecar process to its parent
-/// so host crashes never leak orphan sidecar processes.
-abstract interface class SidecarLifecycleBinder {
-  FutureOr<bool> bindChildProcess(int pid);
-}
-
-/// Production lifecycle binder delegating Windows Job Object assignment
-/// (`JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE`) to Rust `core_ffi`.
-/// On macOS/POSIX, parent-child cleanup is handled by keeping the child's
-/// `stdin` anonymous pipe open for the parent's lifetime (EOF on parent exit).
-class FfiSidecarLifecycleBinder implements SidecarLifecycleBinder {
-  final ffi.DynamicLibrary? Function() _libraryProvider;
-
-  ffi.DynamicLibrary? _boundLib;
-  _SidecarAssignJobDart? _assignJobFn;
-
-  FfiSidecarLifecycleBinder({required this._libraryProvider});
-
-  @override
-  bool bindChildProcess(int pid) {
-    if (pid <= 0) return false;
-    if (!Platform.isWindows) {
-      // macOS / POSIX rely on anonymous stdin pipe EOF monitoring.
-      return true;
-    }
-    final lib = _libraryProvider();
-    if (lib == null) return false;
-    if (!identical(lib, _boundLib) || _assignJobFn == null) {
-      try {
-        _assignJobFn =
-            lib.lookupFunction<_SidecarAssignJobNative, _SidecarAssignJobDart>(
-          'lumina_sidecar_assign_job',
-        );
-        _boundLib = lib;
-      } catch (_) {
-        return false;
-      }
-    }
-    try {
-      return _assignJobFn!(pid) == 0;
-    } catch (_) {
-      return false;
-    }
-  }
-}
 
 /// Manages a local persistent PO Token HTTP sidecar (e.g. `bgutil-pot`).
 ///
@@ -267,9 +221,7 @@ class PotSidecarManager {
       }
 
       // Windows: assign to KILL_ON_JOB_CLOSE Job Object immediately.
-      try {
-        await _lifecycleBinder?.bindChildProcess(proc.pid);
-      } catch (_) {}
+      await bindChildProcessBestEffort(_lifecycleBinder, proc.pid);
 
       // macOS / POSIX: retain stdin anonymous pipe write-end open for parent lifetime.
       IOSink? heldStdin;
@@ -302,7 +254,10 @@ class PotSidecarManager {
 
       return _baseUri;
     } catch (e) {
-      debugPrint('[PotSidecarManager] Failed to start PO Token sidecar: $e');
+      StreamingLogger.warn(
+        'PotSidecarManager',
+        'Failed to start PO Token sidecar: $e',
+      );
       _scheduleWatchdogRestart();
       return null;
     }

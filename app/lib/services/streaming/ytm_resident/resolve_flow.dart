@@ -12,8 +12,9 @@ extension _YtmResolveFlowExt on YtmResidentResolver {
     final resolveTimer = Stopwatch()..start();
 
     void logResolve(String leg) {
-      debugPrint(
-        '[StreamResolve] key=${key.providerId}:${key.trackId} '
+      StreamingLogger.debug(
+        'StreamResolve',
+        'key=${key.providerId}:${key.trackId} '
         'leg=$leg resolve_ms=${resolveTimer.elapsedMilliseconds}',
       );
     }

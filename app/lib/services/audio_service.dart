@@ -6,9 +6,11 @@ import '../models/lyric.dart';
 import '../models/playback_state.dart';
 import '../models/protocol/lumina_error.dart';
 import '../models/protocol/protocol_models.dart';
+import '../models/scrobble_models.dart';
 import '../models/signal_path.dart';
 import '../models/stream_source_spec.dart';
 import '../models/studio_models.dart';
+import '../models/system_media_event.dart';
 import 'playback/playback_backend.dart';
 import 'playback/playback_controller.dart';
 import 'platform_asset_opener.dart';
@@ -19,6 +21,7 @@ import 'streaming/streaming_manager.dart';
 
 part 'audio_service_extensions.dart';
 part 'audio_service_focus_tags_folders.dart';
+part 'audio_service_scrobble.dart';
 part 'audio_service_step4.dart';
 part 'audio_service_step5.dart';
 
@@ -31,6 +34,7 @@ typedef StreamingTrackHandler = Future<void> Function(
 abstract class AudioService
     with
         AudioServiceFocusTagsFoldersMixin,
+        AudioServiceScrobbleMixin,
         AudioServiceStep4Mixin,
         AudioServiceStep5Mixin {
   static const String systemOutputId = '__system_output__';
@@ -101,6 +105,12 @@ abstract class AudioService
   void setVisualizerSettingEnabled(bool enabled) {}
   void setNowPlayingVisible(bool visible) {}
   void setWindowMinimized(bool minimized) {}
+  void setWakeLockMode(int mode) {}
+  Stream<SystemMediaControlEvent> get systemMediaEventStream =>
+      const Stream<SystemMediaControlEvent>.empty();
+  void setSystemMediaControlsEnabled(bool enabled) {}
+  void updateNativeMediaMetadata(Map<String, dynamic> payload) {}
+  void updateNativeMediaPlayback(Map<String, dynamic> payload) {}
 
   /// R4: 各輸出設備與音區獨立播放狀態（deviceId/zoneId -> 狀態）。
   Map<String, PlaybackState> get devicePlaybackStates => const {};
@@ -342,6 +352,10 @@ abstract class AudioService
   // Streaming & Network Share Providers (R1 / M8)
   Future<List<ProviderStatusInfo>> listProviders();
   Future<bool> configureProvider(String kind, Map<String, dynamic> config);
+  Future<Map<String, dynamic>> testProviderConnection(
+    String kind,
+    Map<String, dynamic> config,
+  ) async => const <String, dynamic>{'ok': true};
   Future<TidalPkceStartInfo?> startTidalPkce();
   Future<bool> completeTidalPkce(String code, String codeVerifier);
   Future<Map<String, dynamic>> syncProvider(String kind);

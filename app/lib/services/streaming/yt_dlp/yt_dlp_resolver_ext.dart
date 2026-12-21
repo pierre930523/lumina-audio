@@ -235,7 +235,10 @@ extension _YtDlpResolverExt on YtDlpService {
         _storeCache(resolved);
         return resolved;
       } catch (e) {
-        debugPrint('[YtDlpService] Preload skipped for $trimmedId: $e');
+        StreamingLogger.debug(
+          'YtDlpService',
+          'Preload skipped for $trimmedId: $e',
+        );
         return null;
       } finally {
         if (myPreloadEpoch == _preloadEpoch) {
@@ -300,6 +303,8 @@ extension _YtDlpResolverExt on YtDlpService {
         onError: (_) => _runningProcesses.remove(process),
       ),
     );
+
+    await bindChildProcessBestEffort(_lifecycleBinder, process.pid);
 
     final handle = _ManagedProcessHandle(
       process,

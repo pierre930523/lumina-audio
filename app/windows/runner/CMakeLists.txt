@@ -10,6 +10,8 @@ add_executable(${BINARY_NAME} WIN32
   "external_music_host.cpp"
   "flutter_window.cpp"
   "main.cpp"
+  "single_instance_ipc.cpp"
+  "taskbar_controller.cpp"
   "utils.cpp"
   "webview_auth_window.cpp"
   "win32_window.cpp"

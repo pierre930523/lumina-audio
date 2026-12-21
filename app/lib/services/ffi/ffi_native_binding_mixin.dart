@@ -221,6 +221,7 @@ mixin _FfiNativeBindingMixin on _FfiAudioServiceBase {
       _dspSetConfigFn = tryLookup(() => dylib.lookupFunction<_LuminaStrIntNative, _LuminaStrIntDart>('lumina_dsp_set_config'));
       _dspImportAutoeqFn = tryLookup(() => dylib.lookupFunction<_LuminaStrPtrNative, _LuminaStrPtrDart>('lumina_dsp_import_autoeq'));
       _providerConfigureFn = tryLookup(() => dylib.lookupFunction<_LuminaStrStrIntNative, _LuminaStrStrIntDart>('lumina_provider_configure'));
+      _providerTestConnectionFn = tryLookup(() => dylib.lookupFunction<_LuminaStrStrPtrNative, _LuminaStrStrPtrDart>('lumina_provider_test_connection'));
       _providerSyncFn = tryLookup(() => dylib.lookupFunction<_LuminaStrPtrNative, _LuminaStrPtrDart>('lumina_provider_sync'));
       _tidalPkceStartFn = tryLookup(() => dylib.lookupFunction<_LuminaVoidPtrNative, _LuminaVoidPtrDart>('lumina_provider_tidal_pkce_start'));
       _tidalPkceCompleteFn = tryLookup(() => dylib.lookupFunction<_LuminaStrPtrNative, _LuminaStrPtrDart>('lumina_provider_tidal_pkce_complete'));
@@ -234,6 +235,7 @@ mixin _FfiNativeBindingMixin on _FfiAudioServiceBase {
 
       _playbackResumeFn = tryLookup(() => dylib.lookupFunction<_LuminaVoidIntNative, _LuminaVoidIntDart>('lumina_playback_resume'));
       _playbackGetStateJsonFn = tryLookup(() => dylib.lookupFunction<_LuminaVoidPtrNative, _LuminaVoidPtrDart>('lumina_playback_get_state_json'));
+      _playbackGetFastStateFn = tryLookup(() => dylib.lookupFunction<_LuminaPlaybackGetFastStateNative, _LuminaPlaybackGetFastStateDart>('lumina_playback_get_fast_state'));
       _playbackReconnectDeviceFn = tryLookup(() => dylib.lookupFunction<_LuminaVoidIntNative, _LuminaVoidIntDart>('lumina_playback_reconnect_device'));
       _playbackPlayAsyncFn = tryLookup(() => dylib.lookupFunction<_LuminaPlayAsyncNative, _LuminaPlayAsyncDart>('lumina_playback_play_async'));
       _playbackCancelPendingFn = tryLookup(() => dylib.lookupFunction<_LuminaCancelPendingNative, _LuminaCancelPendingDart>('lumina_playback_cancel_pending'));
@@ -259,6 +261,9 @@ mixin _FfiNativeBindingMixin on _FfiAudioServiceBase {
       _visualizerGetBandsFn = tryLookup(() => dylib.lookupFunction<
           LuminaVisualizerGetBandsNative,
           LuminaVisualizerGetBandsDart>('lumina_visualizer_get_bands'));
+      _wakeLockSetModeFn = tryLookup(() => dylib.lookupFunction<
+          _LuminaIntToIntNative,
+          _LuminaIntToIntDart>('lumina_wake_lock_set_mode'));
       _streamingWarmupH2Fn = tryLookup(() => dylib.lookupFunction<
           _LuminaVoidIntNative,
           _LuminaVoidIntDart>('lumina_streaming_warmup_h2'));
@@ -387,6 +392,8 @@ mixin _FfiNativeBindingMixin on _FfiAudioServiceBase {
           ? _resolveFfiL2CacheRootDir(databasePathOverride: databasePath)
           : null;
       _registerNativeScanProgressCallback();
+      _bindMediaControlsSymbols(dylib, headless: headless);
+      _bindLocalIpcSymbols(dylib);
       _setVolumeFn?.call(_state.volume);
 
       if (headless || _writeWorker == null) {

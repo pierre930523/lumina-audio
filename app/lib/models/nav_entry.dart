@@ -22,6 +22,7 @@ enum HomeTab {
   podcasts,
   podcastDetail,
   radio,
+  releaseRadar,
   search,
   streamingProvider,
   general,
@@ -133,6 +134,9 @@ class NavEntry {
 
   factory NavEntry.listenLater({String? entryId}) =>
       NavEntry(tab: HomeTab.listenLater, entryId: entryId);
+
+  factory NavEntry.releaseRadar({String? entryId}) =>
+      NavEntry(tab: HomeTab.releaseRadar, entryId: entryId);
 
   factory NavEntry.streaming(String kind, {String? entryId}) => NavEntry(
     tab: HomeTab.streamingProvider,

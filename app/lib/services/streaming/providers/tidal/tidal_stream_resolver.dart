@@ -113,8 +113,9 @@ extension _TidalStreamResolver on TidalProvider {
             throw const StreamingException('操作已取消', isCancelled: true);
           }
           final msg = e is YtDlpException ? e.message : e.toString();
-          debugPrint(
-            '[Tidal Play] track=$trackId tier=$tier failed ($msg); trying next tier',
+          StreamingLogger.warn(
+            'Tidal Play',
+            'track=$trackId tier=$tier failed ($msg); trying next tier',
           );
           return null;
         }
@@ -123,8 +124,9 @@ extension _TidalStreamResolver on TidalProvider {
         final engineRoute = isFlac
             ? 'Tidal DASH FLAC ($audioQuality, ffmpeg remux)'
             : 'Tidal DASH PCM ($audioQuality, ffmpeg)';
-        debugPrint(
-          '[Tidal Play] track=$trackId requested=$tier actual=$audioQuality mime=application/dash+xml codec=${isFlac ? 'FLAC' : 'AAC'} ${sampleRate}Hz/${bitDepth}bit route=$engineRoute',
+        StreamingLogger.info(
+          'Tidal Play',
+          'track=$trackId requested=$tier actual=$audioQuality mime=application/dash+xml codec=${isFlac ? 'FLAC' : 'AAC'} ${sampleRate}Hz/${bitDepth}bit route=$engineRoute',
         );
 
         return ResolvedStreamResult(
@@ -155,8 +157,9 @@ extension _TidalStreamResolver on TidalProvider {
         final engineRoute = isFlac
             ? 'Tidal Direct FLAC ($audioQuality)'
             : 'Tidal Direct AAC ($audioQuality)';
-        debugPrint(
-          '[Tidal Play] track=$trackId requested=$tier actual=$audioQuality mime=application/vnd.tidal.bts codec=${isFlac ? 'FLAC' : 'AAC'} ${sampleRate}Hz/${bitDepth}bit route=$engineRoute',
+        StreamingLogger.info(
+          'Tidal Play',
+          'track=$trackId requested=$tier actual=$audioQuality mime=application/vnd.tidal.bts codec=${isFlac ? 'FLAC' : 'AAC'} ${sampleRate}Hz/${bitDepth}bit route=$engineRoute',
         );
 
         return ResolvedStreamResult(

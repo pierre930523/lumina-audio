@@ -269,7 +269,10 @@ extension _YtDlpUpdaterExt on YtDlpService {
         try {
           await File(bakPath).rename(targetPath);
         } catch (rollbackErr) {
-          debugPrint('[YtDlpService] Rollback rename failed: $rollbackErr');
+          StreamingLogger.error(
+            'YtDlpService',
+            'Rollback rename failed: $rollbackErr',
+          );
         }
       }
       rethrow;

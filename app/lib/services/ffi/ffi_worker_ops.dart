@@ -150,6 +150,7 @@ Map<String, _FfiWorkerOpHandler> _buildFfiReadHandlers(
     ..._buildFfiFocusTagsFoldersReadHandlers(h),
     ..._buildFfiStep4ReadHandlers(h),
     ..._buildFfiStep5ReadHandlers(h),
+    ..._buildFfiScrobbleReadHandlers(h),
   };
 }
 
@@ -426,5 +427,6 @@ Map<String, _FfiWorkerOpHandler> _buildFfiWriteHandlers(
     ..._buildFfiFocusTagsFoldersWriteHandlers(h),
     ..._buildFfiStep4WriteHandlers(h),
     ..._buildFfiStep5WriteHandlers(h),
+    ..._buildFfiScrobbleWriteHandlers(h),
   };
 }

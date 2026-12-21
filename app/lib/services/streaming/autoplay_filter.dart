@@ -219,6 +219,7 @@ class AutoplayFilter {
   final RecentHistoryWindow recentHistory;
   final EffectiveSeedPool seedPool;
   final bool Function(TrackMetadata candidate)? isCandidateBanned;
+  final bool Function(TrackMetadata candidate)? isCandidateAiFiltered;
   final Set<String> _bannedTrackFingerprints = <String>{};
   final Set<String> _bannedArtistKeys = <String>{};
 
@@ -226,6 +227,7 @@ class AutoplayFilter {
     RecentHistoryWindow? recentHistory,
     EffectiveSeedPool? seedPool,
     this.isCandidateBanned,
+    this.isCandidateAiFiltered,
   })  : recentHistory = recentHistory ?? RecentHistoryWindow(),
         seedPool = seedPool ?? EffectiveSeedPool();
 
@@ -259,6 +261,7 @@ class AutoplayFilter {
   /// Returns `true` if [candidate] or its primary artist is banned.
   bool isTrackBanned(TrackMetadata candidate) {
     if (isCandidateBanned?.call(candidate) == true) return true;
+    if (isCandidateAiFiltered?.call(candidate) == true) return true;
     if (_bannedTrackFingerprints.isNotEmpty &&
         _fingerprintsForTrack(candidate).any(_bannedTrackFingerprints.contains)) {
       return true;

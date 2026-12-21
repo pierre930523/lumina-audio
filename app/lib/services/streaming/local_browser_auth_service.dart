@@ -2,9 +2,9 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:flutter/foundation.dart';
-
 import 'oauth_helper.dart';
+import 'sidecar_lifecycle_binder.dart';
+import 'streaming_logger.dart';
 import 'webview_auth_service.dart';
 
 part 'local_browser_auth/browser_auth_launcher.dart';
@@ -39,6 +39,7 @@ class LocalBrowserAuthService implements WebViewAuthService {
   final Future<bool> Function(String url)? systemUrlOpener;
   final bool enableNonChromiumLoopbackHelper;
   final void Function(String helperUrl)? onNonChromiumLoopbackReady;
+  final SidecarLifecycleBinder? lifecycleBinder;
 
   _BrowserAuthSession? _activeSession;
   _NonChromiumAssistSession? _activeNonChromiumSession;
@@ -63,6 +64,7 @@ class LocalBrowserAuthService implements WebViewAuthService {
     this.systemUrlOpener,
     this.enableNonChromiumLoopbackHelper = false,
     this.onNonChromiumLoopbackReady,
+    this.lifecycleBinder,
   });
 
   void _log(String message) {
@@ -70,7 +72,7 @@ class LocalBrowserAuthService implements WebViewAuthService {
     if (sink != null) {
       sink(message);
     } else {
-      debugPrint(message);
+      StreamingLogger.debug('', message);
     }
   }
 

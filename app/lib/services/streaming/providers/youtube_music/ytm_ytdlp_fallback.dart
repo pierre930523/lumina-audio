@@ -182,13 +182,15 @@ extension _YtmYtDlpFallback on YouTubeMusicProvider {
           if (spec != null) return spec;
         } on StreamingException catch (e) {
           if (e.isCancelled) rethrow;
-          debugPrint(
-            '[YouTubeMusic] Cookie yt-dlp fallback failed for $videoId, '
+          StreamingLogger.warn(
+            'YouTubeMusic',
+            'Cookie yt-dlp fallback failed for $videoId, '
             'retrying Guest mode: ${_redactSecrets(e.message)}',
           );
         } catch (e) {
-          debugPrint(
-            '[YouTubeMusic] Cookie yt-dlp fallback error for $videoId, '
+          StreamingLogger.warn(
+            'YouTubeMusic',
+            'Cookie yt-dlp fallback error for $videoId, '
             'retrying Guest mode: ${_redactSecrets(e.toString())}',
           );
         } finally {

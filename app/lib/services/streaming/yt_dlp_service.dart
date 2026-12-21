@@ -7,6 +7,8 @@ import 'package:flutter/foundation.dart';
 
 import '../../models/streaming_models.dart';
 import 'ffmpeg_audio_proxy.dart';
+import 'sidecar_lifecycle_binder.dart';
+import 'streaming_logger.dart';
 
 export 'ffmpeg_audio_proxy.dart' show FfmpegAudioProxy, YtDlpProcessStarter;
 
@@ -68,6 +70,7 @@ class YtDlpService extends ChangeNotifier {
   final Duration updateVerifyTimeout;
 
   FfmpegAudioProxy? _ffmpegProxy;
+  SidecarLifecycleBinder? _lifecycleBinder;
 
   YtDlpEnvironmentStatus _status = const YtDlpEnvironmentStatus();
   bool _initialized = false;
@@ -105,6 +108,7 @@ class YtDlpService extends ChangeNotifier {
     this.versionProbeTimeout = const Duration(seconds: 5),
     this.updateVerifyTimeout = const Duration(seconds: 10),
     this._ffmpegProxy,
+    this._lifecycleBinder,
   }) : _injectedUserBinDir = userBinDir,
        _injectedBundledBinDir = bundledBinDir,
        _injectedPathEnv = pathEnv,
@@ -114,6 +118,15 @@ class YtDlpService extends ChangeNotifier {
        _injectedLicenseFilePath = licenseFilePath,
        _clock = clock ?? DateTime.now,
        _latestReleaseApiUri = latestReleaseApiUri ?? defaultLatestReleaseApiUri;
+
+  bool get hasLifecycleBinder => _lifecycleBinder != null;
+
+  /// Attaches or updates the Windows Job Object lifecycle binder for both
+  /// `yt-dlp` subprocesses and its managed [FfmpegAudioProxy].
+  void setLifecycleBinder(SidecarLifecycleBinder? binder) {
+    _lifecycleBinder = binder;
+    _ffmpegProxy?.setLifecycleBinder(binder);
+  }
 
   YtDlpEnvironmentStatus get status => _status;
   bool get isInitialized => _initialized;
@@ -128,6 +141,7 @@ class YtDlpService extends ChangeNotifier {
   FfmpegAudioProxy get ffmpegProxy => _ffmpegProxy ??= FfmpegAudioProxy(
     ffmpegPathProvider: () => _status.ffmpegPath,
     processStarter: _processStarter,
+    lifecycleBinder: _lifecycleBinder,
   );
 
   static int compareVersionStrings(String a, String b) =>
@@ -413,7 +427,10 @@ class YtDlpService extends ChangeNotifier {
           return utf8.decode(bytes, allowMalformed: true);
         }
       } catch (e) {
-        debugPrint('[YtDlpService] Failed reading license file $path: $e');
+        StreamingLogger.warn(
+          'YtDlpService',
+          'Failed reading license file $path: $e',
+        );
       }
     }
     return _fallbackLicenseSummary;

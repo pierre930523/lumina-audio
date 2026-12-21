@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 
 import '../models/playback_state.dart';
 import '../models/studio_models.dart';
+import 'ai_music_filter_service.dart';
 import 'audio_service.dart';
 import 'library_index_cache.dart';
 import 'smart_playlist_service.dart';
@@ -57,6 +58,7 @@ class HomeDashboardDataController extends ChangeNotifier {
   final AudioService audioService;
   final LibraryIndexCache? libraryCache;
   final SmartPlaylistService? playlistService;
+  final AiMusicFilterService? aiMusicFilter;
 
   String _profileName = 'Lumina';
   List<CanonicalAlbumSummary> _albums = const [];
@@ -87,6 +89,7 @@ class HomeDashboardDataController extends ChangeNotifier {
     required this.audioService,
     this.libraryCache,
     this.playlistService,
+    this.aiMusicFilter,
   }) {
     if (libraryCache != null && libraryCache!.albums.isNotEmpty) {
       _albums = List.unmodifiable(libraryCache!.albums.take(50));
@@ -95,6 +98,7 @@ class HomeDashboardDataController extends ChangeNotifier {
     _rebuildDerivedItems();
     libraryCache?.addListener(_onLibraryCacheChanged);
     playlistService?.addListener(_onPlaylistServiceChanged);
+    aiMusicFilter?.addListener(_onAiFilterChanged);
     _trackChangedSub = audioService.trackChangedStream.listen(_onTrackEvent);
     _stateSub = audioService.stateStream.listen((s) => _onTrackEvent(s.track));
     _libraryReloadedSub = audioService.libraryReloadedStream.listen(
@@ -195,6 +199,12 @@ class HomeDashboardDataController extends ChangeNotifier {
       for (final e in entries)
         if (e != null) e.key: e.value,
     };
+  }
+
+  void _onAiFilterChanged() {
+    if (_disposed) return;
+    _rebuildDerivedItems();
+    notifyListeners();
   }
 
   void _onLibraryCacheChanged() {
@@ -310,13 +320,17 @@ class HomeDashboardDataController extends ChangeNotifier {
 
   List<HomeMediaCardItem> _buildNewlyAddedList() {
     final tracks = audioService.queue;
+    final filter = aiMusicFilter;
     final items = <HomeMediaCardItem>[
       for (final a in _albums)
-        if (a.preference != -1) _cardForAlbum('new', a, tracks),
+        if (a.preference != -1 &&
+            filter?.shouldFilterArtist(a.artist) != true)
+          _cardForAlbum('new', a, tracks),
     ];
     if (items.isEmpty) {
       final seenAlbums = <String>{};
       for (final t in tracks.where((t) => t.preference != -1)) {
+        if (filter?.shouldFilterTrack(t) == true) continue;
         final key = '${t.effectiveAlbumArtist}|${t.album}'.toLowerCase();
         if (seenAlbums.add(key)) items.add(_cardForTrack('new_trk', t));
       }
@@ -328,10 +342,13 @@ class HomeDashboardDataController extends ChangeNotifier {
     final tracks = audioService.queue;
     final liked = <HomeMediaCardItem>[];
     final seen = <String>{};
+    final filter = aiMusicFilter;
     for (final a in _albums.where((a) => a.preference > 0)) {
+      if (filter?.shouldFilterArtist(a.artist) == true) continue;
       if (seen.add('alb:${a.id}')) liked.add(_cardForAlbum('fav', a, tracks));
     }
     for (final t in tracks.where((t) => t.preference > 0)) {
+      if (filter?.shouldFilterTrack(t) == true) continue;
       final alb = _findAlbumForTrack(t);
       if (seen.add(alb != null ? 'alb:${alb.id}' : 'trk:${t.id}')) {
         liked.add(_cardForTrack('fav', t, album: alb));
@@ -453,6 +470,7 @@ class HomeDashboardDataController extends ChangeNotifier {
     _disposed = true;
     libraryCache?.removeListener(_onLibraryCacheChanged);
     playlistService?.removeListener(_onPlaylistServiceChanged);
+    aiMusicFilter?.removeListener(_onAiFilterChanged);
     _trackChangedSub?.cancel();
     _stateSub?.cancel();
     _libraryReloadedSub?.cancel();

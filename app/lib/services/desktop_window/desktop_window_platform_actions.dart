@@ -1,5 +1,7 @@
 part of '../desktop_window_controller.dart';
 
+enum TaskbarProgressState { none, normal, paused }
+
 extension _DesktopWindowPlatformActions on DesktopWindowController {
   Future<void> _initTrayImpl({
     required String tooltip,
@@ -69,6 +71,36 @@ extension _DesktopWindowPlatformActions on DesktopWindowController {
     if (!isSupported) return;
     try {
       await channel.invokeMethod('trayDestroy');
+    } catch (_) {}
+  }
+
+  Future<void> _updateTaskbarButtonsImpl({required bool isPlaying}) async {
+    if (!isSupported) return;
+    try {
+      await channel.invokeMethod('taskbarUpdateButtons', <String, dynamic>{
+        'isPlaying': isPlaying,
+      });
+    } catch (_) {}
+  }
+
+  Future<void> _updateTaskbarProgressImpl({
+    required TaskbarProgressState state,
+    required int positionMs,
+    required int durationMs,
+  }) async {
+    if (!isSupported) return;
+    final safeDuration = durationMs < 0 ? 0 : durationMs;
+    final safePos = positionMs < 0
+        ? 0
+        : (safeDuration > 0 && positionMs > safeDuration
+              ? safeDuration
+              : positionMs);
+    try {
+      await channel.invokeMethod('taskbarUpdateProgress', <String, dynamic>{
+        'state': state.name,
+        'positionMs': safePos,
+        'durationMs': safeDuration,
+      });
     } catch (_) {}
   }
 

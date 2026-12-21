@@ -6,6 +6,7 @@
 #include <iterator>
 
 #include "flutter_window.h"
+#include "single_instance_ipc.h"
 #include "utils.h"
 
 namespace {
@@ -71,6 +72,19 @@ HWND FindExistingMainWindow() {
   return nullptr;
 }
 
+void WakeExistingMainWindow() {
+  const UINT wakeup_msg = ::RegisterWindowMessageW(L"LUMINA_AUDIO_WAKEUP");
+  HWND existing_hwnd = FindExistingMainWindow();
+  if (existing_hwnd != nullptr && wakeup_msg != 0) {
+    DWORD existing_pid = 0;
+    ::GetWindowThreadProcessId(existing_hwnd, &existing_pid);
+    if (existing_pid != 0) {
+      ::AllowSetForegroundWindow(existing_pid);
+    }
+    ::PostMessageW(existing_hwnd, wakeup_msg, 0, 0);
+  }
+}
+
 }  // namespace
 
 int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
@@ -106,28 +120,33 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
     }
   }
 
+  std::vector<std::string> command_line_arguments = GetCommandLineArguments();
+
   if (existing_instance) {
-    const UINT wakeup_msg = ::RegisterWindowMessageW(L"LUMINA_AUDIO_WAKEUP");
-    HWND existing_hwnd = FindExistingMainWindow();
-    if (existing_hwnd != nullptr && wakeup_msg != 0) {
-      DWORD existing_pid = 0;
-      ::GetWindowThreadProcessId(existing_hwnd, &existing_pid);
-      if (existing_pid != 0) {
-        ::AllowSetForegroundWindow(existing_pid);
+    int exit_code = EXIT_SUCCESS;
+    if (command_line_arguments.empty()) {
+      WakeExistingMainWindow();
+    } else {
+      const SecondaryIpcResult ipc_res =
+          ForwardSecondaryInstanceArgs(command_line_arguments);
+      if (!ipc_res.handled) {
+        WakeExistingMainWindow();
+        exit_code = EXIT_FAILURE;
+      } else {
+        if (ipc_res.should_focus) {
+          WakeExistingMainWindow();
+        }
+        exit_code = ipc_res.exit_code;
       }
-      ::PostMessageW(existing_hwnd, wakeup_msg, 0, 0);
     }
     if (single_instance_mutex != nullptr) {
       ::CloseHandle(single_instance_mutex);
     }
     ::CoUninitialize();
-    return EXIT_SUCCESS;
+    return exit_code;
   }
 
   flutter::DartProject project(L"data");
-
-  std::vector<std::string> command_line_arguments =
-      GetCommandLineArguments();
 
   project.set_dart_entrypoint_arguments(std::move(command_line_arguments));
 

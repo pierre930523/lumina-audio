@@ -15,6 +15,7 @@ import '../oauth_helper.dart';
 import '../pot_provider.dart';
 import '../recommendation_provider.dart';
 import '../stream_resolver.dart';
+import '../streaming_logger.dart';
 import '../streaming_provider.dart';
 import '../track_matcher.dart';
 import '../yt_dlp_service.dart';

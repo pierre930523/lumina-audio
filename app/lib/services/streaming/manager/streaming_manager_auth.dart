@@ -57,7 +57,7 @@ extension _StreamingManagerAuthExt on StreamingManager {
     if (sink != null) {
       sink(message);
     } else {
-      debugPrint(message);
+      StreamingLogger.debug('', message);
     }
   }
 

@@ -172,6 +172,8 @@ mixin _FfiStateSyncMixin on _FfiAudioServiceBase {
     }
     final effectiveEpoch = stateEpoch > 0 ? stateEpoch : _activeEpoch;
     _updateDualDeckSnapshotFromJson(json);
+    _lastFastStandbyReady =
+        _lastDualDeckSnapshot?.isStandbyReady ?? _lastFastStandbyReady;
     var status = PlaybackStatus.fromCode(stateCode);
     if (_activeRequestId > 0 && playReqId > loadedReqId) {
       status = PlaybackStatus.loading;
@@ -323,6 +325,52 @@ mixin _FfiStateSyncMixin on _FfiAudioServiceBase {
     return true;
   }
 
+  bool _pollFullStateJson() {
+    final fn = _playbackGetStateJsonFn;
+    if (fn == null) return false;
+    final raw = _takeRustString(fn());
+    if (raw == null) return false;
+    try {
+      final json = jsonDecode(raw) as Map<String, dynamic>;
+      return _applyNativeStateJson(json);
+    } catch (_) {
+      return false;
+    }
+  }
+
+  @visibleForTesting
+  bool processFastStateForTest({
+    required int stateCode,
+    required int posMs,
+    required int durMs,
+    required int playbackEpoch,
+    required int seekEpoch,
+    required int swapGen,
+    int playReqId = 0,
+    int loadedReqId = 0,
+    bool isSeeking = false,
+    bool deviceLost = false,
+    bool hasError = false,
+    bool standbyReady = false,
+    bool Function()? fullJsonFetcher,
+  }) => _applyFastStateSnapshot(
+    stateCode: stateCode,
+    posMs: posMs,
+    durMs: durMs,
+    playbackEpoch: playbackEpoch,
+    seekEpoch: seekEpoch,
+    swapGen: swapGen,
+    playReqId: playReqId,
+    loadedReqId: loadedReqId,
+    isSeeking: isSeeking,
+    deviceLost: deviceLost,
+    hasError: hasError,
+    standbyReady: standbyReady,
+    fullJsonFetcher:
+        fullJsonFetcher ??
+        (_playbackGetStateJsonFn != null ? _pollFullStateJson : null),
+  );
+
   @override
   void _startPositionTimer() {
     _positionTimer?.cancel();
@@ -331,14 +379,32 @@ mixin _FfiStateSyncMixin on _FfiAudioServiceBase {
         _positionTimer?.cancel();
         return;
       }
-      if (_playbackGetStateJsonFn != null) {
-        final raw = _takeRustString(_playbackGetStateJsonFn!());
-        if (raw != null) {
-          try {
-            final json = jsonDecode(raw) as Map<String, dynamic>;
-            _applyNativeStateJson(json);
-          } catch (_) {}
+      final fastFn = _playbackGetFastStateFn;
+      if (fastFn != null) {
+        final buf = _ensureFastStateBuf();
+        if (buf != null && fastFn(buf) == 0) {
+          final r = buf.ref;
+          _applyFastStateSnapshot(
+            stateCode: r.status,
+            posMs: r.positionMs,
+            durMs: r.durationMs,
+            playbackEpoch: r.playbackEpoch,
+            seekEpoch: r.seekEpoch,
+            swapGen: r.swapGeneration,
+            playReqId: r.playRequestId,
+            loadedReqId: r.loadedRequestId,
+            isSeeking: r.isSeeking != 0,
+            deviceLost: r.deviceLost != 0,
+            hasError: r.hasError != 0,
+            standbyReady: r.standbyReady != 0,
+            fullJsonFetcher:
+                _playbackGetStateJsonFn != null ? _pollFullStateJson : null,
+          );
+          return;
         }
+      }
+      if (_playbackGetStateJsonFn != null) {
+        _pollFullStateJson();
         return;
       }
       if (_activeEpoch > 0) {

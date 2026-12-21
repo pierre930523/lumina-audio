@@ -124,6 +124,16 @@ install(FILES "${CMAKE_CURRENT_SOURCE_DIR}/../../target/release/core_ffi.dll"
   CONFIGURATIONS Profile;Release
   OPTIONAL
   COMPONENT Runtime)
+install(FILES "${CMAKE_CURRENT_SOURCE_DIR}/../../target/debug/lumina.exe"
+  DESTINATION "${INSTALL_BUNDLE_LIB_DIR}"
+  CONFIGURATIONS Debug
+  OPTIONAL
+  COMPONENT Runtime)
+install(FILES "${CMAKE_CURRENT_SOURCE_DIR}/../../target/release/lumina.exe"
+  DESTINATION "${INSTALL_BUNDLE_LIB_DIR}"
+  CONFIGURATIONS Profile;Release
+  OPTIONAL
+  COMPONENT Runtime)
 
 # === MSVC Runtime DLL Bundling ===
 # Copy Microsoft Visual C++ 2015-2022 x64 runtime DLLs (msvcp140.dll, vcruntime140.dll,

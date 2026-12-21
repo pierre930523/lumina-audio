@@ -38,9 +38,6 @@ mixin _FfiProvidersAndOutputMixin on _FfiAudioServiceBase {
     if (!isNativeBound) {
       return _delegate.configureProvider(kind, config);
     }
-    if (config['disconnect'] == true) {
-      return _delegate.configureProvider(kind, config);
-    }
     if (_providerConfigureFn == null) {
       return false;
     }
@@ -61,6 +58,36 @@ mixin _FfiProvidersAndOutputMixin on _FfiAudioServiceBase {
         ? errMsg
         : 'Failed to configure provider $kind (code $rc)';
     return false;
+  }
+
+  @override
+  Future<Map<String, dynamic>> testProviderConnection(
+    String kind,
+    Map<String, dynamic> config,
+  ) async {
+    if (_remoteClient != null && _connectionMode != ConnectionMode.localOrUsbDac) {
+      return _remoteClient!.testProviderConnection(kind, config);
+    }
+    if (!isNativeBound || _providerTestConnectionFn == null) {
+      return _delegate.testProviderConnection(kind, config);
+    }
+    final raw = _withNativeUtf8(
+      kind,
+      (kp) => _withNativeUtf8(
+        jsonEncode(config),
+        (cp) => _takeRustString(_providerTestConnectionFn!(kp, cp)),
+      ),
+    );
+    if (raw == null || raw.isEmpty) {
+      final errMsg =
+          _lastErrorMsgFn != null ? _takeRustString(_lastErrorMsgFn!()) : null;
+      return <String, dynamic>{
+        'ok': false,
+        'detail': errMsg ?? '連線測試失敗',
+      };
+    }
+    final decoded = jsonDecode(raw);
+    return decoded is Map<String, dynamic> ? decoded : const {'ok': false};
   }
 
   @override

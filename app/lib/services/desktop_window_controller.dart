@@ -67,6 +67,16 @@ class DesktopWindowController {
     }
   }
 
+  void Function(String action)? _onTaskbarButtonAction;
+  void Function(String action)? get onTaskbarButtonAction =>
+      _onTaskbarButtonAction;
+  set onTaskbarButtonAction(void Function(String action)? callback) {
+    _onTaskbarButtonAction = callback;
+    if (callback != null) {
+      _installMethodHandler();
+    }
+  }
+
   VoidCallback? _onWindowMinimize;
   VoidCallback? get onWindowMinimize => _onWindowMinimize;
   set onWindowMinimize(VoidCallback? callback) {
@@ -155,6 +165,12 @@ class DesktopWindowController {
         final action = call.arguments?.toString();
         if (action != null && action.isNotEmpty) {
           _onTrayMenuAction?.call(action);
+        }
+        return null;
+      case 'onTaskbarButtonAction':
+        final action = call.arguments?.toString();
+        if (action != null && action.isNotEmpty) {
+          _onTaskbarButtonAction?.call(action);
         }
         return null;
       case 'onWindowMinimize':
@@ -446,6 +462,20 @@ class DesktopWindowController {
       );
 
   Future<void> destroyTray() => _destroyTrayImpl();
+
+  Future<void> updateTaskbarButtons({required bool isPlaying}) =>
+      _updateTaskbarButtonsImpl(isPlaying: isPlaying);
+
+  Future<void> updateTaskbarProgress({
+    required TaskbarProgressState state,
+    int positionMs = 0,
+    int durationMs = 0,
+  }) =>
+      _updateTaskbarProgressImpl(
+        state: state,
+        positionMs: positionMs,
+        durationMs: durationMs,
+      );
 
   Future<bool> openUrl(String url) => _openUrlImpl(url);
 

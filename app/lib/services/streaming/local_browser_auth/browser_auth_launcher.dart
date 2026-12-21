@@ -87,6 +87,9 @@ extension _LocalBrowserLauncherExt on LocalBrowserAuthService {
       }
 
       session.attachProcess(process);
+      await callerZone.run(
+        () => bindChildProcessBestEffort(lifecycleBinder, process.pid),
+      );
 
       if (session.cancelRequested) {
         return WebViewAuthResult(

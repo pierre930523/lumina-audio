@@ -34,6 +34,33 @@ mixin _PlaybackControllerCommandsMixin on _PlaybackControllerBase {
 
   Future<Result<void, LuminaError>> pause() => dispatch(const PauseCommand());
   Future<Result<void, LuminaError>> resume() => dispatch(const ResumeCommand());
+  Future<Result<void, LuminaError>> togglePlayPause() {
+    switch (_state.status) {
+      case PlaybackLifecycleState.playing:
+      case PlaybackLifecycleState.buffering:
+      case PlaybackLifecycleState.loading:
+        return pause();
+      case PlaybackLifecycleState.paused:
+        return resume();
+      case PlaybackLifecycleState.uninitialized:
+      case PlaybackLifecycleState.stopped:
+      case PlaybackLifecycleState.error:
+      case PlaybackLifecycleState.seeking:
+      case PlaybackLifecycleState.ended:
+        final track = _state.track;
+        if (track != null) {
+          return play(track);
+        }
+        if (_queue.items.isNotEmpty) {
+          final idx = (_queue.currentIndex ?? 0).clamp(
+            0,
+            _queue.items.length - 1,
+          );
+          return play(_queue.items[idx].track);
+        }
+        return resume();
+    }
+  }
   Future<Result<void, LuminaError>> stop() => dispatch(const StopCommand());
   Future<Result<void, LuminaError>> seek(Duration position) => dispatch(
         SeekCommand(

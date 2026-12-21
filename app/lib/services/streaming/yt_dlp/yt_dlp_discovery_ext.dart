@@ -183,7 +183,10 @@ extension _YtDlpDiscoveryExt on YtDlpService {
       }
       return parsed;
     } catch (e) {
-      debugPrint('[YtDlpService] Version probe failed for $binaryPath: $e');
+      StreamingLogger.debug(
+        'YtDlpService',
+        'Version probe failed for $binaryPath: $e',
+      );
       return null;
     }
   }

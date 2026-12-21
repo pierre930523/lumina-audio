@@ -44,6 +44,41 @@ class MockVisualizerEngineBridge implements VisualizerEngineBridge {
   void freeBandsBuffer(ffi.Pointer<ffi.Float> ptr) {}
 }
 
+class _ManualFrameDriver implements VisualizerFrameDriver {
+  final VoidCallback onFrame;
+  bool _active = false;
+  int startCalls = 0;
+  int stopCalls = 0;
+  int disposeCalls = 0;
+
+  _ManualFrameDriver(this.onFrame);
+
+  @override
+  bool get isActive => _active;
+
+  @override
+  void start() {
+    _active = true;
+    startCalls++;
+  }
+
+  @override
+  void stop() {
+    _active = false;
+    stopCalls++;
+  }
+
+  @override
+  void dispose() {
+    _active = false;
+    disposeCalls++;
+  }
+
+  void emitFrame() {
+    if (_active) onFrame();
+  }
+}
+
 void main() {
   group('VisualizerLifecycleCoordinator - 4-Factor Truth Table & State Machine', () {
     late MockVisualizerEngineBridge mockBridge;
@@ -268,6 +303,82 @@ void main() {
 
       await Future<void>.delayed(const Duration(milliseconds: 50));
       expect(coordinator.tickerCount, equals(ticksAtStop)); // Completely halted
+
+      coordinator.dispose();
+    });
+
+    test('injectable frameDriverFactory drives ticks and decay and stops cleanly on deactivate', () {
+      _ManualFrameDriver? driver;
+      final coordinator = VisualizerLifecycleCoordinator(
+        bridge: mockBridge,
+        enablePollingTimer: true,
+        frameDriverFactory: (onFrame) => driver = _ManualFrameDriver(onFrame),
+      );
+
+      mockBridge.mockBandsData[3] = 0.75;
+      coordinator.updateFactors(enabled: true, isPlaying: true, isVisible: true, isMinimized: false);
+      expect(driver, isNotNull);
+      expect(driver!.isActive, isTrue);
+
+      driver!.emitFrame();
+      expect(coordinator.tickerCount, 1);
+      expect(coordinator.bandsNotifier.value[3], closeTo(0.75, 0.001));
+
+      // Pause enters decay while frame driver stays active.
+      coordinator.updateFactors(isPlaying: false);
+      expect(coordinator.isDecayingOnPause, isTrue);
+      expect(driver!.isActive, isTrue);
+      driver!.emitFrame();
+      expect(coordinator.bandsNotifier.value[3], closeTo(0.75 * 0.88, 0.001));
+
+      // Minimizing aborts decay and halts frame driver immediately.
+      coordinator.updateFactors(isMinimized: true);
+      expect(coordinator.isDecayingOnPause, isFalse);
+      expect(driver!.isActive, isFalse);
+      final countBefore = coordinator.tickerCount;
+      driver!.emitFrame();
+      expect(coordinator.tickerCount, countBefore);
+
+      coordinator.dispose();
+      expect(driver!.disposeCalls, 1);
+    });
+
+    test('double-buffered Float32List reuses strictly 2 instances while notifying every frame', () {
+      final coordinator = VisualizerLifecycleCoordinator(
+        bridge: mockBridge,
+        enablePollingTimer: false,
+      );
+
+      final seenRefs = <Float32List>[];
+      var notifyCount = 0;
+      coordinator.bandsNotifier.addListener(() {
+        notifyCount++;
+        seenRefs.add(coordinator.bandsNotifier.value);
+      });
+
+      coordinator.updateFactors(enabled: true, isPlaying: true, isVisible: true, isMinimized: false);
+      mockBridge.mockBandsData[0] = 0.5;
+      coordinator.tick();
+      final frame1 = coordinator.bandsNotifier.value;
+
+      mockBridge.mockBandsData[0] = 0.8;
+      coordinator.tick();
+      final frame2 = coordinator.bandsNotifier.value;
+
+      mockBridge.mockBandsData[0] = 0.3;
+      coordinator.tick();
+      final frame3 = coordinator.bandsNotifier.value;
+
+      expect(notifyCount, greaterThanOrEqualTo(3));
+      expect(identical(frame1, frame2), isFalse);
+      expect(identical(frame1, frame3), isTrue);
+
+      // Unique object identities across all notifications must be <= 2.
+      final uniqueIds = <int>{};
+      for (final ref in seenRefs) {
+        uniqueIds.add(identityHashCode(ref));
+      }
+      expect(uniqueIds.length, 2);
 
       coordinator.dispose();
     });

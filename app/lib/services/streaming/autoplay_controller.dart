@@ -1,16 +1,16 @@
 import 'dart:async';
 
-import 'package:flutter/foundation.dart';
-
 import '../../models/audio_format.dart';
 import '../../models/playback_state.dart';
 import '../../models/recommendation_models.dart';
 import '../../models/streaming_models.dart';
+import '../ai_music_filter_service.dart';
 import '../playback_persistence_service.dart';
 import '../recommendation_settings_controller.dart';
 import 'autoplay_filter.dart';
 import 'cross_platform_track_router.dart';
 import 'recommendation_provider.dart';
+import 'streaming_logger.dart';
 
 part 'autoplay/autoplay_queue_ops.dart';
 part 'autoplay/autoplay_refill_ops.dart';
@@ -27,6 +27,7 @@ class AutoplayController {
   final List<RecommendationProvider> Function()? externalProvidersProvider;
   final CrossPlatformTrackRouter? trackRouter;
   final RecommendationSettingsController? settings;
+  final AiMusicFilterService? aiMusicFilter;
   final bool Function(String providerId)? isAuthRequiredLookup;
   final bool Function(String providerId)? isGuestCapableLookup;
   final StreamingAuthState Function(String providerId)? authStateLookup;
@@ -65,6 +66,7 @@ class AutoplayController {
     this.externalProvidersProvider,
     this.trackRouter,
     this.settings,
+    this.aiMusicFilter,
     this.isAuthRequiredLookup,
     this.isGuestCapableLookup,
     this.authStateLookup,
@@ -75,12 +77,31 @@ class AutoplayController {
     this.allowBackgroundRefill = true,
     this.logSink,
   }) : _externalProviders = List<RecommendationProvider>.from(externalProviders),
-       filter = filter ?? AutoplayFilter(),
+       filter =
+           filter ??
+           AutoplayFilter(
+             isCandidateAiFiltered: aiMusicFilter?.shouldFilterMetadata,
+           ),
        _clock = clock ?? DateTime.now,
        refillTargetCount = refillTargetCount < 1 ? 1 : refillTargetCount {
     if (settings != null) {
       _enabled = settings!.autoplayEnabled;
       settings!.addListener(_onSettingsChanged);
+    }
+    aiMusicFilter?.addListener(_onAiFilterChanged);
+  }
+
+  void _onAiFilterChanged() {
+    if (_disposed || aiMusicFilter == null || !aiMusicFilter!.filterEnabled) {
+      return;
+    }
+    final before = _autoQueue.length;
+    _autoQueue.removeWhere(aiMusicFilter!.shouldFilterTrack);
+    if (_autoQueue.length != before) {
+      _emitChange();
+      if (needsRefill) {
+        unawaited(maybeTriggerRefill());
+      }
     }
   }
 
@@ -97,7 +118,7 @@ class AutoplayController {
     if (sink != null) {
       sink(message);
     } else {
-      debugPrint(message);
+      StreamingLogger.debug('', message);
     }
   }
 
@@ -224,7 +245,7 @@ class AutoplayController {
       }
     }
     for (final t in _autoQueue) {
-      if (t.preference != -1) {
+      if (t.preference != -1 && aiMusicFilter?.shouldFilterTrack(t) != true) {
         return t;
       }
     }
@@ -392,8 +413,11 @@ class AutoplayController {
       _maxObservedPosition = position;
     }
 
-    // Never qualify a banned track (`preference == -1`) as an autoplay seed.
-    if (track.preference == -1 || _currentTrack!.preference == -1) {
+    // Never qualify a banned track (`preference == -1`) or AI-filtered track as a seed.
+    if (track.preference == -1 ||
+        _currentTrack!.preference == -1 ||
+        aiMusicFilter?.shouldFilterTrack(track) == true ||
+        aiMusicFilter?.shouldFilterTrack(_currentTrack!) == true) {
       return;
     }
 
@@ -447,6 +471,7 @@ class AutoplayController {
   void dispose() {
     if (_disposed) return;
     _disposed = true;
+    aiMusicFilter?.removeListener(_onAiFilterChanged);
     settings?.removeListener(_onSettingsChanged);
     _cancelActiveRefill();
     if (!_changesController.isClosed) {

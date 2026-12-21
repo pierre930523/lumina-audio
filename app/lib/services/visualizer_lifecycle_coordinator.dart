@@ -3,7 +3,92 @@ import 'dart:ffi' as ffi;
 
 import 'package:ffi/ffi.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
+
+/// Pluggable frame scheduler driving the visualizer (VSync [Ticker] in Flutter
+/// runtime, timer fallback for headless Dart tests, or custom fakes in tests).
+abstract interface class VisualizerFrameDriver {
+  bool get isActive;
+  void start();
+  void stop();
+  void dispose();
+}
+
+typedef VisualizerFrameDriverFactory = VisualizerFrameDriver Function(
+  VoidCallback onFrame,
+);
+
+class _VsyncTickerFrameDriver implements VisualizerFrameDriver {
+  late final Ticker _ticker;
+
+  _VsyncTickerFrameDriver(VoidCallback onFrame) {
+    _ticker = Ticker((_) => onFrame(), debugLabel: 'VisualizerVsyncTicker');
+  }
+
+  @override
+  bool get isActive => _ticker.isActive;
+
+  @override
+  void start() {
+    if (!_ticker.isActive) {
+      _ticker.start();
+    }
+  }
+
+  @override
+  void stop() {
+    if (_ticker.isActive) {
+      _ticker.stop();
+    }
+  }
+
+  @override
+  void dispose() {
+    _ticker.dispose();
+  }
+}
+
+class _TimerFrameDriver implements VisualizerFrameDriver {
+  final VoidCallback _onFrame;
+  Timer? _timer;
+
+  _TimerFrameDriver(this._onFrame);
+
+  @override
+  bool get isActive => _timer != null;
+
+  @override
+  void start() {
+    _timer?.cancel();
+    _timer = Timer.periodic(
+      const Duration(milliseconds: 16),
+      (_) => _onFrame(),
+    );
+  }
+
+  @override
+  void stop() {
+    _timer?.cancel();
+    _timer = null;
+  }
+
+  @override
+  void dispose() {
+    stop();
+  }
+}
+
+VisualizerFrameDriver _defaultFrameDriverFactory(VoidCallback onFrame) {
+  try {
+    // Access binding to verify Flutter scheduler is initialized; headless unit
+    // tests without WidgetsFlutterBinding fall back to Timer.periodic.
+    SchedulerBinding.instance;
+    return _VsyncTickerFrameDriver(onFrame);
+  } catch (_) {
+    return _TimerFrameDriver(onFrame);
+  }
+}
 
 /// Abstract bridge interface between the Dart lifecycle coordinator and
 /// the native audio engine C-FFI exports (`lumina_visualizer_*`).
@@ -41,13 +126,18 @@ class VisualizerLifecycleCoordinator with WidgetsBindingObserver {
 
   final VisualizerEngineBridge? bridge;
   final bool enablePollingTimer;
+  final VisualizerFrameDriverFactory _frameDriverFactory;
   final ffi.Pointer<ffi.Float> Function()? bufferAllocator;
   final void Function(ffi.Pointer<ffi.Float>)? bufferDeallocator;
 
-  Timer? _pollTimer;
+  VisualizerFrameDriver? _frameDriver;
   ffi.Pointer<ffi.Float>? _nativeBuffer;
-  final ValueNotifier<Float32List> _bandsNotifier =
-      ValueNotifier<Float32List>(Float32List(64));
+  Float32List? _nativeTypedView;
+  final Float32List _bufferA = Float32List(64);
+  final Float32List _bufferB = Float32List(64);
+  bool _usingBufferA = true;
+  late final ValueNotifier<Float32List> _bandsNotifier =
+      ValueNotifier<Float32List>(_bufferA);
   bool _isTicking = false;
   bool _isDecayingOnPause = false;
 
@@ -64,9 +154,11 @@ class VisualizerLifecycleCoordinator with WidgetsBindingObserver {
     this.isMinimized = false,
     this.bridge,
     bool? enablePollingTimer,
+    VisualizerFrameDriverFactory? frameDriverFactory,
     this.bufferAllocator,
     this.bufferDeallocator,
-  }) : enablePollingTimer = enablePollingTimer ?? (bridge != null) {
+  }) : enablePollingTimer = enablePollingTimer ?? (bridge != null),
+       _frameDriverFactory = frameDriverFactory ?? _defaultFrameDriverFactory {
     try {
       WidgetsBinding.instance.addObserver(this);
     } catch (_) {}
@@ -127,29 +219,41 @@ class VisualizerLifecycleCoordinator with WidgetsBindingObserver {
   void setVisible(bool isVisible) => updateFactors(isVisible: isVisible);
   void setMinimized(bool isMinimized) => updateFactors(isMinimized: isMinimized);
 
+  Float32List _acquireBackBuffer() => _usingBufferA ? _bufferB : _bufferA;
+
+  void _commitBackBuffer(Float32List next) {
+    // Alternates between _bufferA and _bufferB so ValueNotifier always emits
+    // repaint notifications with zero per-frame Float32List allocations.
+    _usingBufferA = identical(next, _bufferA);
+    _bandsNotifier.value = next;
+  }
+
+  void _onFrameTick() {
+    if (_isTicking) return;
+    _isTicking = true;
+    try {
+      if (_isDecayingOnPause) {
+        _tickDecay();
+      } else {
+        tick();
+      }
+    } finally {
+      _isTicking = false;
+    }
+  }
+
+  VisualizerFrameDriver _ensureFrameDriver() =>
+      _frameDriver ??= _frameDriverFactory(_onFrameTick);
+
   void _start() {
     _isDecayingOnPause = false;
     isTickerRunning = true;
     bridge?.setVisualizerEnabled(1);
     _ensureBuffer();
-    _pollTimer?.cancel();
     if (enablePollingTimer) {
-      _pollTimer = Timer.periodic(
-        const Duration(milliseconds: 16), // ~60Hz
-        (_) {
-          if (_isTicking) return;
-          _isTicking = true;
-          try {
-            if (_isDecayingOnPause) {
-              _tickDecay();
-            } else {
-              tick();
-            }
-          } finally {
-            _isTicking = false;
-          }
-        },
-      );
+      _ensureFrameDriver().start();
+    } else {
+      _frameDriver?.stop();
     }
   }
 
@@ -157,32 +261,18 @@ class VisualizerLifecycleCoordinator with WidgetsBindingObserver {
     _isDecayingOnPause = true;
     isTickerRunning = false;
     bridge?.setVisualizerEnabled(0);
-    _pollTimer?.cancel();
     if (enablePollingTimer) {
-      _pollTimer = Timer.periodic(
-        const Duration(milliseconds: 16),
-        (_) {
-          if (_isTicking) return;
-          _isTicking = true;
-          try {
-            if (_isDecayingOnPause) {
-              _tickDecay();
-            } else {
-              tick();
-            }
-          } finally {
-            _isTicking = false;
-          }
-        },
-      );
+      _ensureFrameDriver().start();
+    } else {
+      _frameDriver?.stop();
     }
   }
 
   void _tickDecay() {
     if (!_isDecayingOnPause) return;
     final current = _bandsNotifier.value;
+    final decayed = _acquireBackBuffer();
     var hasAudible = false;
-    final decayed = Float32List(64);
     double maxAmp = 0.0;
     for (int i = 0; i < 64; i++) {
       final v = current[i] * 0.88;
@@ -197,7 +287,7 @@ class VisualizerLifecycleCoordinator with WidgetsBindingObserver {
       }
     }
     currentAmplitude = maxAmp;
-    _bandsNotifier.value = decayed;
+    _commitBackBuffer(decayed);
     if (!hasAudible) {
       _isDecayingOnPause = false;
       _stop();
@@ -210,11 +300,12 @@ class VisualizerLifecycleCoordinator with WidgetsBindingObserver {
   void _stop() {
     _isDecayingOnPause = false;
     isTickerRunning = false;
-    _pollTimer?.cancel();
-    _pollTimer = null;
+    _frameDriver?.stop();
     bridge?.setVisualizerEnabled(0);
     currentAmplitude = 0.0;
-    _bandsNotifier.value = Float32List(64);
+    final zeroed = _acquireBackBuffer();
+    zeroed.fillRange(0, 64, 0.0);
+    _commitBackBuffer(zeroed);
   }
 
   void tick() {
@@ -226,28 +317,27 @@ class VisualizerLifecycleCoordinator with WidgetsBindingObserver {
     if (b != null && buf != null) {
       final copied = b.getVisualizerBands(buf, 64);
       if (copied == 64) {
-        final raw = buf.asTypedList(64);
-        final list = Float32List.fromList(raw);
+        final raw = _nativeTypedView ?? buf.asTypedList(64);
+        final next = _acquireBackBuffer();
         double maxAmp = 0.0;
         for (int i = 0; i < 64; i++) {
-          if (list[i] > maxAmp) {
-            maxAmp = list[i];
+          final v = raw[i];
+          next[i] = v;
+          if (v > maxAmp) {
+            maxAmp = v;
           }
         }
         currentAmplitude = maxAmp;
-        _bandsNotifier.value = list;
+        _commitBackBuffer(next);
       }
     }
   }
 
   void reset() {
     _stop();
-    _pollTimer?.cancel();
-    _pollTimer = null;
     tickerCount = 0;
     isTickerRunning = false;
     currentAmplitude = 0.0;
-    _bandsNotifier.value = Float32List(64);
   }
 
   void _ensureBuffer() {
@@ -257,17 +347,22 @@ class VisualizerLifecycleCoordinator with WidgetsBindingObserver {
       final allocated = bridge!.allocateBandsBuffer();
       if (allocated != null) {
         _nativeBuffer = allocated;
+        _nativeTypedView = allocated.asTypedList(64);
         return;
       }
     }
 
     if (bufferAllocator != null) {
-      _nativeBuffer = bufferAllocator!();
+      final allocated = bufferAllocator!();
+      _nativeBuffer = allocated;
+      _nativeTypedView = allocated.asTypedList(64);
       return;
     }
 
     try {
-      _nativeBuffer = calloc<ffi.Float>(64);
+      final allocated = calloc<ffi.Float>(64);
+      _nativeBuffer = allocated;
+      _nativeTypedView = allocated.asTypedList(64);
     } catch (_) {}
   }
 
@@ -275,6 +370,7 @@ class VisualizerLifecycleCoordinator with WidgetsBindingObserver {
     final buf = _nativeBuffer;
     if (buf == null) return;
     _nativeBuffer = null;
+    _nativeTypedView = null;
 
     if (bridge != null) {
       bridge!.freeBandsBuffer(buf);
@@ -303,6 +399,8 @@ class VisualizerLifecycleCoordinator with WidgetsBindingObserver {
       WidgetsBinding.instance.removeObserver(this);
     } catch (_) {}
     _stop();
+    _frameDriver?.dispose();
+    _frameDriver = null;
     _bandsNotifier.dispose();
     _freeBuffer();
   }

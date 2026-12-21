@@ -27,6 +27,8 @@ class RecommendationSettingsController extends ChangeNotifier {
   List<String> _platformPriority = List<String>.from(defaultPlatformPriority);
   bool _listenBrainzEnabled = true;
   String _lastFmApiKey = '';
+  bool _filterAiMusicEnabled = false;
+  bool _showAiMusicBadge = true;
 
   Future<void> _saveQueue = Future<void>.value();
 
@@ -41,6 +43,8 @@ class RecommendationSettingsController extends ChangeNotifier {
       List<String>.unmodifiable(_platformPriority);
   bool get listenBrainzEnabled => _listenBrainzEnabled;
   String get lastFmApiKey => _lastFmApiKey;
+  bool get filterAiMusicEnabled => _filterAiMusicEnabled;
+  bool get showAiMusicBadge => _showAiMusicBadge;
 
   File? _resolvePrefsFile() {
     if (prefsFileOverride != null) return prefsFileOverride;
@@ -101,6 +105,12 @@ class RecommendationSettingsController extends ChangeNotifier {
               if (map.containsKey('listen_brainz_enabled')) {
                 _listenBrainzEnabled = map['listen_brainz_enabled'] != false;
               }
+              if (map.containsKey('filter_ai_music_enabled')) {
+                _filterAiMusicEnabled = map['filter_ai_music_enabled'] == true;
+              }
+              if (map.containsKey('show_ai_music_badge')) {
+                _showAiMusicBadge = map['show_ai_music_badge'] != false;
+              }
               changed = true;
             }
           }
@@ -133,6 +143,8 @@ class RecommendationSettingsController extends ChangeNotifier {
       'cross_platform_routing_enabled': _crossPlatformRoutingEnabled,
       'platform_priority': List<String>.from(_platformPriority),
       'listen_brainz_enabled': _listenBrainzEnabled,
+      'filter_ai_music_enabled': _filterAiMusicEnabled,
+      'show_ai_music_badge': _showAiMusicBadge,
     };
 
     _saveQueue = _saveQueue.then((_) async {
@@ -217,6 +229,20 @@ class RecommendationSettingsController extends ChangeNotifier {
   Future<void> setListenBrainzEnabled(bool value) {
     if (_listenBrainzEnabled == value) return _saveQueue;
     _listenBrainzEnabled = value;
+    notifyListeners();
+    return _enqueueSave();
+  }
+
+  Future<void> setFilterAiMusicEnabled(bool value) {
+    if (_filterAiMusicEnabled == value) return _saveQueue;
+    _filterAiMusicEnabled = value;
+    notifyListeners();
+    return _enqueueSave();
+  }
+
+  Future<void> setShowAiMusicBadge(bool value) {
+    if (_showAiMusicBadge == value) return _saveQueue;
+    _showAiMusicBadge = value;
     notifyListeners();
     return _enqueueSave();
   }

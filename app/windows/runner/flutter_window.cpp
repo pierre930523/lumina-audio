@@ -276,6 +276,7 @@ bool FlutterWindow::OnCreate() {
           &flutter::StandardMethodCodec::GetInstance());
 
   HWND hwnd = GetHandle();
+  taskbar_controller_.Initialize(hwnd);
 
   window_channel_->SetMethodCallHandler(
       [this, hwnd](
@@ -401,6 +402,7 @@ bool FlutterWindow::OnCreate() {
           RefreshFlutterSurface(true);
           result->Success();
         } else if (method == "destroy") {
+          taskbar_controller_.Shutdown();
           DestroyTray();
           result->Success();
           if (hwnd != nullptr && IsWindow(hwnd)) {
@@ -417,6 +419,43 @@ bool FlutterWindow::OnCreate() {
           result->Success();
         } else if (method == "trayDestroy") {
           DestroyTray();
+          result->Success();
+        } else if (method == "taskbarUpdateButtons") {
+          bool is_playing = false;
+          if (call.arguments() != nullptr) {
+            if (const auto* map =
+                    std::get_if<flutter::EncodableMap>(call.arguments())) {
+              is_playing = FindMapBool(*map, "isPlaying").value_or(false);
+            } else if (const auto* val = std::get_if<bool>(call.arguments())) {
+              is_playing = *val;
+            }
+          }
+          taskbar_controller_.SetPlayingState(is_playing);
+          result->Success();
+        } else if (method == "taskbarUpdateProgress") {
+          TaskbarProgressMode mode = TaskbarProgressMode::kNone;
+          int64_t pos_ms = 0;
+          int64_t dur_ms = 0;
+          if (call.arguments() != nullptr) {
+            if (const auto* map =
+                    std::get_if<flutter::EncodableMap>(call.arguments())) {
+              const std::string state =
+                  FindMapString(*map, "state").value_or("none");
+              if (state == "normal") {
+                mode = TaskbarProgressMode::kNormal;
+              } else if (state == "paused") {
+                mode = TaskbarProgressMode::kPaused;
+              }
+              pos_ms = std::max<int64_t>(
+                  0, FindMapInt64(*map, "positionMs").value_or(0));
+              dur_ms = std::max<int64_t>(
+                  0, FindMapInt64(*map, "durationMs").value_or(0));
+            }
+          }
+          taskbar_controller_.SetProgress(
+              mode,
+              static_cast<ULONGLONG>(pos_ms),
+              static_cast<ULONGLONG>(dur_ms));
           result->Success();
         } else if (method == "openUrl") {
           auto url_opt = ExtractStringArg(call.arguments(), "url");
@@ -910,6 +949,7 @@ void FlutterWindow::OnDestroy() {
     webview_auth_window_.reset();
   }
   DestroyTray();
+  taskbar_controller_.Shutdown();
   if (window_channel_) {
     window_channel_->SetMethodCallHandler(nullptr);
     window_channel_ = nullptr;
@@ -947,6 +987,7 @@ void FlutterWindow::RefreshFlutterSurface(bool schedule_deferred_recovery) {
 }
 
 void FlutterWindow::OnDisplayOrDpiChanged() {
+  taskbar_controller_.RefreshIconsIfNeeded(GetHandle());
   RefreshFlutterSurface(false);
 }
 
@@ -1168,6 +1209,23 @@ LRESULT
 FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
                               WPARAM const wparam,
                               LPARAM const lparam) noexcept {
+  if (taskbar_controller_.IsTaskbarCreatedMessage(message)) {
+    taskbar_controller_.OnTaskbarButtonCreated(hwnd);
+    return 0;
+  }
+
+  if (message == WM_COMMAND) {
+    std::string action;
+    if (taskbar_controller_.HandleCommand(wparam, &action)) {
+      if (window_channel_) {
+        window_channel_->InvokeMethod(
+            "onTaskbarButtonAction",
+            std::make_unique<flutter::EncodableValue>(std::move(action)));
+      }
+      return 0;
+    }
+  }
+
   // Give Flutter, including plugins, an opportunity to handle window messages.
   if (flutter_controller_) {
     std::optional<LRESULT> result =
@@ -1231,6 +1289,18 @@ FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
       if (flutter_controller_ && flutter_controller_->engine()) {
         flutter_controller_->engine()->ReloadSystemFonts();
       }
+      break;
+
+    case WM_SETTINGCHANGE:
+      if (lparam == 0 ||
+          std::wcscmp(reinterpret_cast<const wchar_t*>(lparam),
+                      L"ImmersiveColorSet") == 0) {
+        taskbar_controller_.RefreshIconsIfNeeded(hwnd);
+      }
+      break;
+
+    case WM_DWMCOLORIZATIONCOLORCHANGED:
+      taskbar_controller_.RefreshIconsIfNeeded(hwnd);
       break;
 
     case WM_TIMER:

@@ -23,13 +23,15 @@ extension _YtmStreamResolver on YouTubeMusicProvider {
         if (e.isCancelled) rethrow;
         // Playback is decoupled from library auth: if silent refresh fails,
         // still proceed so resident ANDROID_VR / Guest / JS fallback can play.
-        debugPrint(
-          '[YouTubeMusic] Non-fatal session refresh error before playback: '
+        StreamingLogger.warn(
+          'YouTubeMusic',
+          'Non-fatal session refresh error before playback: '
           '${_redactSecrets(e.message)}',
         );
       } catch (e) {
-        debugPrint(
-          '[YouTubeMusic] Non-fatal session refresh error before playback: '
+        StreamingLogger.warn(
+          'YouTubeMusic',
+          'Non-fatal session refresh error before playback: '
           '${_redactSecrets(e.toString())}',
         );
       }
@@ -119,16 +121,18 @@ extension _YtmStreamResolver on YouTubeMusicProvider {
             diagnostics: diagnostics,
             layerLabel: 'Guest/YtDlp',
           );
-          debugPrint(
-            '[YouTubeMusic] Resolved $videoId via Guest/YtDlp '
+          StreamingLogger.debug(
+            'YouTubeMusic',
+            'Resolved $videoId via Guest/YtDlp '
             '(${result.format.label}, hint=${result.hintExtension}, '
             'route=${result.engineRoute})',
           );
           return result;
         } on StreamingException catch (e) {
           if (e.isCancelled) rethrow;
-          debugPrint(
-            '[YouTubeMusic] Guest resolution failed for $videoId: '
+          StreamingLogger.warn(
+            'YouTubeMusic',
+            'Guest resolution failed for $videoId: '
             '${_redactSecrets(e.message)}',
           );
           rethrow;
@@ -157,8 +161,9 @@ extension _YtmStreamResolver on YouTubeMusicProvider {
             diagnostics: diagnostics,
             layerLabel: 'Primary/YtDlp(cache)',
           );
-          debugPrint(
-            '[YouTubeMusic] Resolved $videoId via Primary/YtDlp(cache) '
+          StreamingLogger.debug(
+            'YouTubeMusic',
+            'Resolved $videoId via Primary/YtDlp(cache) '
             '(${cachedResult.format.label}, hint=${cachedResult.hintExtension}, '
             'route=${cachedResult.engineRoute})',
           );
@@ -191,8 +196,9 @@ extension _YtmStreamResolver on YouTubeMusicProvider {
             diagnostics: diagnostics,
             layerLabel: 'Primary/YtDlp(cookies)',
           );
-          debugPrint(
-            '[YouTubeMusic] Resolved $videoId via Primary/YtDlp(cookies) '
+          StreamingLogger.debug(
+            'YouTubeMusic',
+            'Resolved $videoId via Primary/YtDlp(cookies) '
             '(${result.format.label}, hint=${result.hintExtension}, '
             'route=${result.engineRoute})',
           );
@@ -229,8 +235,9 @@ extension _YtmStreamResolver on YouTubeMusicProvider {
         diagnostics: diagnostics,
         layerLabel: 'Primary/YtDlp(clean)',
       );
-      debugPrint(
-        '[YouTubeMusic] Resolved $videoId via Primary/YtDlp(clean) '
+      StreamingLogger.debug(
+        'YouTubeMusic',
+        'Resolved $videoId via Primary/YtDlp(clean) '
         '(${result.format.label}, hint=${result.hintExtension}, '
         'route=${result.engineRoute})',
       );
@@ -281,8 +288,9 @@ extension _YtmStreamResolver on YouTubeMusicProvider {
             layerLabel: 'Layer2 WEB_REMIX',
           );
           if (finalized != null) {
-            debugPrint(
-              '[YouTubeMusic] Resolved $videoId via Layer2 WEB_REMIX '
+            StreamingLogger.debug(
+              'YouTubeMusic',
+              'Resolved $videoId via Layer2 WEB_REMIX '
               '(${finalized.format.label}, hint=${finalized.hintExtension})',
             );
             return finalized;
@@ -357,8 +365,9 @@ extension _YtmStreamResolver on YouTubeMusicProvider {
               layerLabel: label,
             );
             if (finalized != null) {
-              debugPrint(
-                '[YouTubeMusic] Resolved $videoId via $label '
+              StreamingLogger.debug(
+                'YouTubeMusic',
+                'Resolved $videoId via $label '
                 '(${finalized.format.label}, hint=${finalized.hintExtension}); '
                 'prior: ${diagnostics.join(" | ")}',
               );
@@ -392,7 +401,10 @@ extension _YtmStreamResolver on YouTubeMusicProvider {
     }
 
     final summary = _redactSecrets(diagnostics.join(' | '));
-    debugPrint('[YouTubeMusic] All layers failed for $videoId: $summary');
+    StreamingLogger.warn(
+      'YouTubeMusic',
+      'All layers failed for $videoId: $summary',
+    );
     final classified = StreamingException.classifyKind(message: summary);
     if (classified == StreamingErrorKind.regionRestricted) {
       throw StreamingException(

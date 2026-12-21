@@ -117,6 +117,9 @@ mixin _CoordinatingAudioServiceDelegatesMixin
   void setWindowMinimized(bool minimized) => inner.setWindowMinimized(minimized);
 
   @override
+  void setWakeLockMode(int mode) => inner.setWakeLockMode(mode);
+
+  @override
   Future<bool> setBufferFrames(int frames) => inner.setBufferFrames(frames);
 
   @override
@@ -285,6 +288,12 @@ mixin _CoordinatingAudioServiceDelegatesMixin
   @override
   Future<bool> configureProvider(String kind, Map<String, dynamic> config) =>
       inner.configureProvider(kind, config);
+
+  @override
+  Future<Map<String, dynamic>> testProviderConnection(
+    String kind,
+    Map<String, dynamic> config,
+  ) => inner.testProviderConnection(kind, config);
 
   @override
   Future<TidalPkceStartInfo?> startTidalPkce() => inner.startTidalPkce();

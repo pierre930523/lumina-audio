@@ -37,6 +37,11 @@ class UiScaleController extends ChangeNotifier {
   bool _enableAudioVisualizer = true;
   bool _enableOnlineLyrics = true;
   bool _minimizeToTrayOnClose = true;
+  bool _preventSleepWhilePlaying = true;
+  bool _keepScreenAwakeFullscreen = true;
+  bool _enableSystemMediaControls = true;
+  bool _enableDiscordRpc = true;
+  bool _discordShowPlatformSource = true;
   HomeLayoutPreset _homeLayoutPreset;
   ThemeMode _themeMode;
   bool _auraFollowCover = true;
@@ -52,6 +57,11 @@ class UiScaleController extends ChangeNotifier {
   bool get enableAudioVisualizer => _enableAudioVisualizer;
   bool get enableOnlineLyrics => _enableOnlineLyrics;
   bool get minimizeToTrayOnClose => _minimizeToTrayOnClose;
+  bool get preventSleepWhilePlaying => _preventSleepWhilePlaying;
+  bool get keepScreenAwakeFullscreen => _keepScreenAwakeFullscreen;
+  bool get enableSystemMediaControls => _enableSystemMediaControls;
+  bool get enableDiscordRpc => _enableDiscordRpc;
+  bool get discordShowPlatformSource => _discordShowPlatformSource;
   HomeLayoutPreset get homeLayoutPreset => _homeLayoutPreset;
   ThemeMode get themeMode => _themeMode;
   bool get auraFollowCover => _auraFollowCover;
@@ -100,6 +110,11 @@ class UiScaleController extends ChangeNotifier {
     final prevEnableAudioVisualizer = _enableAudioVisualizer;
     final prevEnableOnlineLyrics = _enableOnlineLyrics;
     final prevMinimizeToTrayOnClose = _minimizeToTrayOnClose;
+    final prevPreventSleepWhilePlaying = _preventSleepWhilePlaying;
+    final prevKeepScreenAwakeFullscreen = _keepScreenAwakeFullscreen;
+    final prevEnableSystemMediaControls = _enableSystemMediaControls;
+    final prevEnableDiscordRpc = _enableDiscordRpc;
+    final prevDiscordShowPlatformSource = _discordShowPlatformSource;
     final prevHomeLayoutPreset = _homeLayoutPreset;
     final prevThemeMode = _themeMode;
     final prevAuraFollowCover = _auraFollowCover;
@@ -126,6 +141,27 @@ class UiScaleController extends ChangeNotifier {
         decoded['minimizeToTrayOnClose'];
     _minimizeToTrayOnClose =
         minimizeToTrayVal is bool ? minimizeToTrayVal : true;
+    final preventSleepVal =
+        decoded['prevent_sleep_while_playing'] ??
+        decoded['preventSleepWhilePlaying'];
+    _preventSleepWhilePlaying =
+        preventSleepVal is bool ? preventSleepVal : true;
+    final keepAwakeVal =
+        decoded['keep_screen_awake_fullscreen'] ??
+        decoded['keepScreenAwakeFullscreen'];
+    _keepScreenAwakeFullscreen = keepAwakeVal is bool ? keepAwakeVal : true;
+    final systemMediaVal =
+        decoded['enable_system_media_controls'] ??
+        decoded['enableSystemMediaControls'];
+    _enableSystemMediaControls = systemMediaVal is bool ? systemMediaVal : true;
+    final discordRpcVal =
+        decoded['enable_discord_rpc'] ?? decoded['enableDiscordRpc'];
+    _enableDiscordRpc = discordRpcVal is bool ? discordRpcVal : true;
+    final discordPlatformVal =
+        decoded['discord_show_platform_source'] ??
+        decoded['discordShowPlatformSource'];
+    _discordShowPlatformSource =
+        discordPlatformVal is bool ? discordPlatformVal : true;
 
     var migratedPreset = false;
     final hasPresetKey =
@@ -174,6 +210,11 @@ class UiScaleController extends ChangeNotifier {
         prevEnableAudioVisualizer != _enableAudioVisualizer ||
         prevEnableOnlineLyrics != _enableOnlineLyrics ||
         prevMinimizeToTrayOnClose != _minimizeToTrayOnClose ||
+        prevPreventSleepWhilePlaying != _preventSleepWhilePlaying ||
+        prevKeepScreenAwakeFullscreen != _keepScreenAwakeFullscreen ||
+        prevEnableSystemMediaControls != _enableSystemMediaControls ||
+        prevEnableDiscordRpc != _enableDiscordRpc ||
+        prevDiscordShowPlatformSource != _discordShowPlatformSource ||
         prevHomeLayoutPreset != _homeLayoutPreset ||
         prevThemeMode != _themeMode ||
         prevAuraFollowCover != _auraFollowCover ||
@@ -261,6 +302,11 @@ class UiScaleController extends ChangeNotifier {
       'enableAudioVisualizer': _enableAudioVisualizer,
       'enable_online_lyrics': _enableOnlineLyrics,
       'minimize_to_tray_on_close': _minimizeToTrayOnClose,
+      'prevent_sleep_while_playing': _preventSleepWhilePlaying,
+      'keep_screen_awake_fullscreen': _keepScreenAwakeFullscreen,
+      'enable_system_media_controls': _enableSystemMediaControls,
+      'enable_discord_rpc': _enableDiscordRpc,
+      'discord_show_platform_source': _discordShowPlatformSource,
       'homeLayoutPreset': _homeLayoutPreset.storageKey,
       'themeMode': _themeMode.name,
       'auraFollowCover': _auraFollowCover,
@@ -363,6 +409,41 @@ class UiScaleController extends ChangeNotifier {
   void setMinimizeToTrayOnClose(bool enabled) {
     if (_minimizeToTrayOnClose == enabled) return;
     _minimizeToTrayOnClose = enabled;
+    notifyListeners();
+    _save();
+  }
+
+  void setPreventSleepWhilePlaying(bool enabled) {
+    if (_preventSleepWhilePlaying == enabled) return;
+    _preventSleepWhilePlaying = enabled;
+    notifyListeners();
+    _save();
+  }
+
+  void setKeepScreenAwakeFullscreen(bool enabled) {
+    if (_keepScreenAwakeFullscreen == enabled) return;
+    _keepScreenAwakeFullscreen = enabled;
+    notifyListeners();
+    _save();
+  }
+
+  void setEnableSystemMediaControls(bool enabled) {
+    if (_enableSystemMediaControls == enabled) return;
+    _enableSystemMediaControls = enabled;
+    notifyListeners();
+    _save();
+  }
+
+  void setEnableDiscordRpc(bool enabled) {
+    if (_enableDiscordRpc == enabled) return;
+    _enableDiscordRpc = enabled;
+    notifyListeners();
+    _save();
+  }
+
+  void setDiscordShowPlatformSource(bool enabled) {
+    if (_discordShowPlatformSource == enabled) return;
+    _discordShowPlatformSource = enabled;
     notifyListeners();
     _save();
   }

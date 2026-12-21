@@ -10,6 +10,7 @@ import '../../models/stream_source_spec.dart';
 import '../../models/streaming_models.dart';
 import 'pot_provider.dart';
 import 'stream_resolver.dart';
+import 'streaming_logger.dart';
 import 'streaming_provider.dart';
 
 part 'ytm_resident/models.dart';

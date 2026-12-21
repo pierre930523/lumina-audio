@@ -10,14 +10,18 @@ import '../models/audio_format.dart';
 import '../models/audio_output_info.dart';
 import '../models/ingestion_models.dart';
 import '../models/lyric.dart';
+import '../models/local_ipc_models.dart';
 import '../models/playback_state.dart';
 import '../models/protocol/lumina_error.dart';
 import '../models/protocol/protocol_models.dart';
 import '../models/recommendation_models.dart';
+import '../models/scrobble_models.dart';
 import '../models/signal_path.dart';
 import '../models/stream_source_spec.dart';
 import '../models/studio_models.dart';
+import '../models/system_media_event.dart';
 import 'audio_service.dart';
+import 'local_ipc_host_service.dart';
 import 'mock_audio_service.dart';
 import 'per_device_playback_tracker.dart';
 import 'playback/ffi_playback_backend.dart';
@@ -41,6 +45,7 @@ part 'ffi/ffi_worker_album_ops.dart';
 part 'ffi/ffi_worker_focus_ops.dart';
 part 'ffi/ffi_worker_step4_ops.dart';
 part 'ffi/ffi_worker_step5_ops.dart';
+part 'ffi/ffi_worker_scrobble_ops.dart';
 part 'ffi/ffi_worker_isolate.dart';
 part 'ffi/ffi_path_helpers.dart';
 part 'ffi/ffi_track_parsing_helpers.dart';
@@ -48,6 +53,7 @@ part 'ffi/ffi_service_base.dart';
 part 'ffi/ffi_native_binding_mixin.dart';
 part 'ffi/ffi_streaming_and_l2_mixin.dart';
 part 'ffi/ffi_state_sync_mixin.dart';
+part 'ffi/ffi_fast_state_helpers.dart';
 part 'ffi/ffi_playback_mixin.dart';
 part 'ffi/ffi_session_and_transport_mixin.dart';
 part 'ffi/ffi_media_and_library_mixin.dart';
@@ -65,6 +71,9 @@ part 'ffi/ffi_step5_mixin.dart';
 part 'ffi/ffi_step5_backup_export_mixin.dart';
 part 'ffi/ffi_track_actions_mixin.dart';
 part 'ffi/ffi_queue_and_protocol_mixin.dart';
+part 'ffi/ffi_media_controls_mixin.dart';
+part 'ffi/ffi_local_ipc_mixin.dart';
+part 'ffi/ffi_scrobble_mixin.dart';
 
 class FfiAudioService extends _FfiAudioServiceBase
     with
@@ -87,7 +96,11 @@ class FfiAudioService extends _FfiAudioServiceBase
         _FfiStep5Mixin,
         _FfiStep5BackupExportMixin,
         _FfiTrackActionsMixin,
-        _FfiQueueAndProtocolMixin {
+        _FfiQueueAndProtocolMixin,
+        _FfiMediaControlsMixin,
+        _FfiLocalIpcMixin,
+        _FfiScrobbleMixin
+    implements LocalIpcHostService {
   FfiAudioService({
     super.fallback,
     bool headless = false,
@@ -218,6 +231,17 @@ class FfiAudioService extends _FfiAudioServiceBase
   void setWindowMinimized(bool minimized) {
     _isWindowMinimized = minimized;
     _visualizerCoordinator?.setMinimized(minimized);
+  }
+
+  @override
+  void setWakeLockMode(int mode) {
+    if (!isNativeBound || _disposed) return;
+    final fn = _wakeLockSetModeFn;
+    if (fn == null) return;
+    final clamped = mode < 0 ? 0 : (mode > 2 ? 2 : mode);
+    try {
+      fn(clamped);
+    } catch (_) {}
   }
 
   @visibleForTesting
@@ -392,6 +416,8 @@ class FfiAudioService extends _FfiAudioServiceBase
     _visualizerCoordinator = null;
     _positionTimer?.cancel();
     _remoteClient?.dispose();
+    _disposeMediaControls();
+    _disposeLocalIpc();
     _readWorker?.dispose();
     _readWorker = null;
     _writeWorker?.dispose();
@@ -403,6 +429,10 @@ class FfiAudioService extends _FfiAudioServiceBase
       try {
         _l2CacheFlushAccessFn?.call();
       } catch (_) {}
+      try {
+        _wakeLockSetModeFn?.call(0);
+      } catch (_) {}
+      _disposeFastStateBuf();
       _shutdownFn?.call();
       _dylib = null;
       _dylibPath = null;

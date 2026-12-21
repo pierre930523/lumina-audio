@@ -43,6 +43,9 @@ mixin _MockIngestionAndQueueMixin on _MockAudioServiceBase {
   }
 
   @override
+  void setWakeLockMode(int mode) {}
+
+  @override
   Stream<ScanProgressEvent> get scanProgressStream =>
       _scanProgressController.stream;
 
@@ -332,4 +335,17 @@ mixin _MockIngestionAndQueueMixin on _MockAudioServiceBase {
       _queueStateController.add(currentQueueState);
     }
   }
+
+  @override
+  Stream<SystemMediaControlEvent> get systemMediaEventStream =>
+      const Stream<SystemMediaControlEvent>.empty();
+
+  @override
+  void setSystemMediaControlsEnabled(bool enabled) {}
+
+  @override
+  void updateNativeMediaMetadata(Map<String, dynamic> payload) {}
+
+  @override
+  void updateNativeMediaPlayback(Map<String, dynamic> payload) {}
 }

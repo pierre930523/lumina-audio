@@ -257,14 +257,17 @@ extension _AutoplayRefillOps on AutoplayController {
     if (rawCandidates.isEmpty) return;
 
     // Pre-filter before cross-platform routing to avoid redundant lookups for
-    // duplicates, variants, or quick-skipped artists.
-    final preFiltered = filter.filterCandidates(
-      candidates: rawCandidates,
-      seed: seed,
-      activeQueueTail: _buildActiveQueueTail(),
-      now: _clock(),
-      limit: needed + 6,
-    );
+    // duplicates, variants, AI-filtered artists, or quick-skipped artists.
+    final preFiltered = filter
+        .filterCandidates(
+          candidates: rawCandidates,
+          seed: seed,
+          activeQueueTail: _buildActiveQueueTail(),
+          now: _clock(),
+          limit: needed + 6,
+        )
+        .where((c) => aiMusicFilter?.shouldFilterMetadata(c) != true)
+        .toList(growable: false);
     if (preFiltered.isEmpty || isStale()) return;
 
     final routed = <TrackMetadata>[];
@@ -298,13 +301,16 @@ extension _AutoplayRefillOps on AutoplayController {
     // Re-verify 3-layer dedup & artist cooldown after async routing because
     // metadata-only hits now carry resolved provider IDs and ISRCs, and
     // recentHistory / queues may have changed while routing was in flight.
-    final finalCandidates = filter.filterCandidates(
-      candidates: routed,
-      seed: seed,
-      activeQueueTail: _buildActiveQueueTail(),
-      now: _clock(),
-      limit: needed,
-    );
+    final finalCandidates = filter
+        .filterCandidates(
+          candidates: routed,
+          seed: seed,
+          activeQueueTail: _buildActiveQueueTail(),
+          now: _clock(),
+          limit: needed,
+        )
+        .where((c) => aiMusicFilter?.shouldFilterMetadata(c) != true)
+        .toList(growable: false);
     if (isStale() || finalCandidates.isEmpty) return;
 
     _autoQueue.addAll(finalCandidates.map((m) => m.toTrackInfo()));

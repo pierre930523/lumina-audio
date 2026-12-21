@@ -10,10 +10,12 @@ import '../../models/playback_state.dart';
 import '../../models/protocol/lumina_error.dart';
 import '../../models/protocol/protocol_models.dart';
 import '../../models/recommendation_models.dart';
+import '../../models/scrobble_models.dart';
 import '../../models/signal_path.dart';
 import '../../models/stream_source_spec.dart';
 import '../../models/streaming_models.dart';
 import '../../models/studio_models.dart';
+import '../../models/system_media_event.dart';
 import '../audio_service.dart';
 import '../playback/playback_backend.dart' as proto_backend;
 import '../playback/playback_controller.dart';
@@ -27,6 +29,7 @@ import 'providers/tidal_provider.dart';
 import 'providers/youtube_music_provider.dart';
 import 'single_flight_resolver.dart';
 import 'stream_resolver.dart';
+import 'streaming_logger.dart';
 import 'streaming_manager.dart';
 import 'yt_dlp_service.dart';
 
@@ -318,7 +321,7 @@ class StreamingPlaybackCoordinator {
     if (sink != null) {
       sink(message);
     } else {
-      debugPrint(message);
+      StreamingLogger.info('', message);
     }
   }
 

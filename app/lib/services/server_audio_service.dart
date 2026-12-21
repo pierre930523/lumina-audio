@@ -15,9 +15,11 @@ import '../models/protocol/json_reader.dart';
 import '../models/protocol/lumina_error.dart';
 import '../models/protocol/protocol_models.dart';
 import '../models/recommendation_models.dart';
+import '../models/scrobble_models.dart';
 import '../models/signal_path.dart';
 import '../models/stream_source_spec.dart';
 import '../models/studio_models.dart';
+import '../models/system_media_event.dart';
 import 'audio_service.dart';
 import 'per_device_playback_tracker.dart';
 import 'playback/playback_backend.dart';
@@ -38,6 +40,7 @@ part 'server/server_playback_mixin.dart';
 part 'server/server_transport_and_media_mixin.dart';
 part 'server/server_library_and_devices_mixin.dart';
 part 'server/server_providers_and_pairing_mixin.dart';
+part 'server/server_scrobble_mixin.dart';
 part 'server/server_ingestion_mixin.dart';
 part 'server/server_album_grouping_mixin.dart';
 part 'server/server_focus_tags_folders_mixin.dart';
@@ -346,6 +349,7 @@ class ServerAudioService extends _ServerAudioServiceBase
         _ServerTransportAndMediaMixin,
         _ServerLibraryAndDevicesMixin,
         _ServerProvidersAndPairingMixin,
+        _ServerScrobbleMixin,
         _ServerIngestionMixin,
         _ServerAlbumGroupingMixin,
         _ServerFocusTagsFoldersMixin,

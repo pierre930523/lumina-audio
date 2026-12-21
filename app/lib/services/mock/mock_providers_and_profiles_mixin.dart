@@ -82,6 +82,32 @@ mixin _MockProvidersAndProfilesMixin on _MockAudioServiceBase {
   }
 
   @override
+  Future<Map<String, dynamic>> testProviderConnection(
+    String kind,
+    Map<String, dynamic> config,
+  ) async {
+    final baseUrl = (config['base_url'] as String? ?? '').trim();
+    final validScheme =
+        baseUrl.startsWith('http://') || baseUrl.startsWith('https://');
+    if (!validScheme) {
+      return const <String, dynamic>{
+        'ok': false,
+        'detail': '請輸入有效的 http:// 或 https:// 伺服器位址',
+      };
+    }
+    return <String, dynamic>{
+      'ok': true,
+      'server_name': kind == 'jellyfin' ? 'Jellyfin Mock' : 'Navidrome Mock',
+      'server_version': kind == 'jellyfin' ? '10.10.0' : '0.53.3',
+      'open_subsonic': kind == 'opensubsonic',
+      'latency_ms': 12,
+      'detail': kind == 'jellyfin'
+          ? 'Jellyfin 10.10.0 (Mock)'
+          : 'Navidrome 0.53.3 (OpenSubsonic Mock)',
+    };
+  }
+
+  @override
   Future<TidalPkceStartInfo?> startTidalPkce() async =>
       const TidalPkceStartInfo(
         authUrl:
@@ -140,6 +166,34 @@ mixin _MockProvidersAndProfilesMixin on _MockAudioServiceBase {
           channels: 2,
         ),
         providerName: 'Deezer HiFi',
+      ),
+      'opensubsonic': const TrackInfo(
+        id: 'opensubsonic:mock-001',
+        title: 'Digital Love (Navidrome FLAC)',
+        artist: 'Daft Punk',
+        album: 'Discovery',
+        duration: Duration(minutes: 5, seconds: 1),
+        format: AudioFormat(
+          codec: AudioCodec.flac,
+          sampleRateHz: 96000,
+          bitDepth: 24,
+          channels: 2,
+        ),
+        providerName: 'OpenSubsonic',
+      ),
+      'jellyfin': const TrackInfo(
+        id: 'jellyfin:mock-001',
+        title: 'Teardrop (Jellyfin Raw Master)',
+        artist: 'Massive Attack',
+        album: 'Mezzanine',
+        duration: Duration(minutes: 5, seconds: 30),
+        format: AudioFormat(
+          codec: AudioCodec.flac,
+          sampleRateHz: 96000,
+          bitDepth: 24,
+          channels: 2,
+        ),
+        providerName: 'Jellyfin',
       ),
     };
     final sample = samples[kind];

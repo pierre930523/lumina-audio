@@ -70,6 +70,7 @@ abstract class _FfiAudioServiceBase
   _LuminaStrIntDart? _dspSetConfigFn;
   _LuminaStrPtrDart? _dspImportAutoeqFn;
   _LuminaStrStrIntDart? _providerConfigureFn;
+  _LuminaStrStrPtrDart? _providerTestConnectionFn;
   _LuminaStrPtrDart? _providerSyncFn;
   _LuminaVoidPtrDart? _tidalPkceStartFn;
   _LuminaStrPtrDart? _tidalPkceCompleteFn;
@@ -84,6 +85,9 @@ abstract class _FfiAudioServiceBase
   // Features F11-F13 FFI function pointers
   _LuminaVoidIntDart? _playbackResumeFn;
   _LuminaVoidPtrDart? _playbackGetStateJsonFn;
+  _LuminaPlaybackGetFastStateDart? _playbackGetFastStateFn;
+  ffi.Pointer<LuminaPlaybackFastStateStruct>? _fastStateBuf;
+  bool _lastFastStandbyReady = false;
   _LuminaVoidIntDart? _playbackReconnectDeviceFn;
   _LuminaPlayAsyncDart? _playbackPlayAsyncFn;
   _LuminaCancelPendingDart? _playbackCancelPendingFn;
@@ -100,6 +104,7 @@ abstract class _FfiAudioServiceBase
   LuminaVisualizerSetEnabledDart? _visualizerSetEnabledFn;
   LuminaVisualizerIsEnabledDart? _visualizerIsEnabledFn;
   LuminaVisualizerGetBandsDart? _visualizerGetBandsFn;
+  _LuminaIntToIntDart? _wakeLockSetModeFn;
 
   // Phase 2 Streaming Warmup FFI function pointer
   _LuminaVoidIntDart? _streamingWarmupH2Fn;
@@ -155,6 +160,8 @@ abstract class _FfiAudioServiceBase
   void _bindFocusTagsFoldersSymbols(ffi.DynamicLibrary dylib);
   void _bindStep4Symbols(ffi.DynamicLibrary dylib);
   void _bindStep5Symbols(ffi.DynamicLibrary dylib);
+  void _bindMediaControlsSymbols(ffi.DynamicLibrary dylib, {required bool headless});
+  void _bindLocalIpcSymbols(ffi.DynamicLibrary dylib);
 
   // Canonical cross-mode protocol optional FFI handles (Wave 2A)
   _LuminaStrIntDart? _playbackDispatchCommandFn;

@@ -23,10 +23,31 @@ mixin _ServerProvidersAndPairingMixin on _ServerAudioServiceBase {
       'deezer' => '/api/v1/providers/deezer',
       'web_dav' || 'webdav' => '/api/v1/providers/webdav',
       'smb' => '/api/v1/providers/smb',
+      'opensubsonic' || 'navidrome' => '/api/v1/providers/opensubsonic',
+      'jellyfin' => '/api/v1/providers/jellyfin',
       _ => '/api/v1/providers/local',
     };
     final (code, _) = await _requestJson('POST', route, body: config);
     return code == 200;
+  }
+
+  @override
+  Future<Map<String, dynamic>> testProviderConnection(
+    String kind,
+    Map<String, dynamic> config,
+  ) async {
+    final (code, data) = await _requestJson(
+      'POST',
+      '/api/v1/providers/${Uri.encodeComponent(kind)}/test',
+      body: config,
+    );
+    if (code == 200 && data is Map<String, dynamic>) {
+      return data;
+    }
+    return <String, dynamic>{
+      'ok': false,
+      'detail': data is Map ? data['error']?.toString() : 'HTTP $code',
+    };
   }
 
   @override
@@ -387,4 +408,20 @@ mixin _ServerProvidersAndPairingMixin on _ServerAudioServiceBase {
 
   @override
   void setWindowMinimized(bool minimized) {}
+
+  @override
+  void setWakeLockMode(int mode) {}
+
+  @override
+  Stream<SystemMediaControlEvent> get systemMediaEventStream =>
+      const Stream<SystemMediaControlEvent>.empty();
+
+  @override
+  void setSystemMediaControlsEnabled(bool enabled) {}
+
+  @override
+  void updateNativeMediaMetadata(Map<String, dynamic> payload) {}
+
+  @override
+  void updateNativeMediaPlayback(Map<String, dynamic> payload) {}
 }

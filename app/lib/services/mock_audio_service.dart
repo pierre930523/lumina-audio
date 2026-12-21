@@ -12,9 +12,11 @@ import '../models/lyric.dart';
 import '../models/playback_state.dart';
 import '../models/protocol/lumina_error.dart';
 import '../models/protocol/protocol_models.dart';
+import '../models/scrobble_models.dart';
 import '../models/signal_path.dart';
 import '../models/stream_source_spec.dart';
 import '../models/studio_models.dart';
+import '../models/system_media_event.dart';
 import 'audio_service.dart';
 import 'per_device_playback_tracker.dart';
 import 'playback/playback_backend.dart';
@@ -43,6 +45,7 @@ part 'mock/mock_step5_backup_export_mixin.dart';
 part 'mock/mock_track_actions_mixin.dart';
 part 'mock/mock_devices_and_zones_mixin.dart';
 part 'mock/mock_providers_and_profiles_mixin.dart';
+part 'mock/mock_scrobble_mixin.dart';
 part 'mock/mock_ingestion_and_queue_mixin.dart';
 part 'mock/mock_maintenance_mixin.dart';
 
@@ -187,6 +190,7 @@ class MockAudioService extends _MockAudioServiceBase
         _MockLibraryMixin,
         _MockDevicesAndZonesMixin,
         _MockProvidersAndProfilesMixin,
+        _MockScrobbleMixin,
         _MockIngestionAndQueueMixin,
         _MockMaintenanceMixin {
   MockAudioService({super.startBypassed = false}) {

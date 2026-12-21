@@ -170,4 +170,59 @@ mixin _CoordinatingAudioServiceStep5DelegatesMixin implements AudioService {
   @override
   Future<bool> revealTrackFolder(String filePath) =>
       inner.revealTrackFolder(filePath);
+
+  @override
+  Future<ScrobbleStatusSnapshot> getScrobbleStatus() =>
+      inner.getScrobbleStatus();
+
+  @override
+  Future<ScrobbleConfigResult> configureScrobbleService(
+    ScrobbleServiceConfigurePayload request,
+  ) => inner.configureScrobbleService(request);
+
+  @override
+  Future<int?> setScrobbleThresholdPercent(int thresholdPercent) =>
+      inner.setScrobbleThresholdPercent(thresholdPercent);
+
+  @override
+  Future<bool> sendScrobbleNowPlaying(ScrobbleTrackSubmission submission) =>
+      inner.sendScrobbleNowPlaying(submission);
+
+  @override
+  Future<ScrobbleFlushReport> submitScrobbleTrack(
+    ScrobbleTrackSubmission submission,
+  ) => inner.submitScrobbleTrack(submission);
+
+  @override
+  Future<ScrobbleFlushReport> flushScrobbleBacklog() =>
+      inner.flushScrobbleBacklog();
+
+  @override
+  Future<List<SkipSegment>> fetchSponsorBlockSegments({
+    required String videoId,
+    required List<SponsorBlockCategory> categories,
+    double? durationSecs,
+  }) => inner.fetchSponsorBlockSegments(
+    videoId: videoId,
+    categories: categories,
+    durationSecs: durationSecs,
+  );
+
+  @override
+  void setDiscordRpcConfig({
+    required bool enabled,
+    required bool showPlatformSource,
+    String? clientId,
+  }) => inner.setDiscordRpcConfig(
+    enabled: enabled,
+    showPlatformSource: showPlatformSource,
+    clientId: clientId,
+  );
+
+  @override
+  void updateDiscordRpcPresence(Map<String, dynamic> payload) =>
+      inner.updateDiscordRpcPresence(payload);
+
+  @override
+  void shutdownDiscordRpc() => inner.shutdownDiscordRpc();
 }

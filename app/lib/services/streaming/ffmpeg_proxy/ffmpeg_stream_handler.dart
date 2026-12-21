@@ -40,7 +40,7 @@ extension _FfmpegStreamHandler on FfmpegAudioProxy {
 
       await _handleGetStream(session, response);
     } catch (e) {
-      debugPrint('[FfmpegAudioProxy] Request error: $e');
+      StreamingLogger.error('FfmpegAudioProxy', 'Request error: $e');
       try {
         await response.close();
       } catch (_) {}
@@ -95,8 +95,9 @@ extension _FfmpegStreamHandler on FfmpegAudioProxy {
           );
 
     if (session.isDashMpd) {
-      debugPrint(
-        '[FfmpegAudioProxy] Spawning ffmpeg for DASH (${session.copyFlac ? 'FLAC copy' : 'PCM WAV'}): $ffmpegPath',
+      StreamingLogger.debug(
+        'FfmpegAudioProxy',
+        'Spawning ffmpeg for DASH (${session.copyFlac ? 'FLAC copy' : 'PCM WAV'}): $ffmpegPath',
       );
     }
 
@@ -108,7 +109,7 @@ extension _FfmpegStreamHandler on FfmpegAudioProxy {
         runInShell: false,
       );
     } catch (e) {
-      debugPrint('[FfmpegAudioProxy] Failed to spawn ffmpeg: $e');
+      StreamingLogger.error('FfmpegAudioProxy', 'Failed to spawn ffmpeg: $e');
       _safeDeleteFile(session.tempFilePath);
       response.statusCode = HttpStatus.internalServerError;
       response.contentLength = 0;
@@ -134,6 +135,8 @@ extension _FfmpegStreamHandler on FfmpegAudioProxy {
         onError: (_) => onProcessExit(),
       ),
     );
+
+    await bindChildProcessBestEffort(_lifecycleBinder, process.pid);
 
     // Guard against cancellation/session replacement while Process.start was awaiting.
     if (_disposed || !identical(_activeSession, session)) {
@@ -254,8 +257,9 @@ extension _FfmpegStreamHandler on FfmpegAudioProxy {
         }
         headersSent = true;
         final redactedErr = _redactStderr(errText);
-        debugPrint(
-          '[FfmpegAudioProxy] Non-200 ($statusCode) ffmpeg stderr: '
+        StreamingLogger.error(
+          'FfmpegAudioProxy',
+          'Non-200 ($statusCode) ffmpeg stderr: '
           '${redactedErr.isEmpty ? '<empty>' : redactedErr}',
         );
         loggedStderr = true;
@@ -317,8 +321,9 @@ extension _FfmpegStreamHandler on FfmpegAudioProxy {
       if (!loggedStderr && stderrChunks.isNotEmpty) {
         final errText = utf8.decode(stderrChunks, allowMalformed: true).trim();
         if (errText.isNotEmpty) {
-          debugPrint(
-            '[FfmpegAudioProxy] ffmpeg stderr: ${_redactStderr(errText)}',
+          StreamingLogger.warn(
+            'FfmpegAudioProxy',
+            'ffmpeg stderr: ${_redactStderr(errText)}',
           );
         }
       }

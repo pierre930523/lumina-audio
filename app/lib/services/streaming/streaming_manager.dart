@@ -26,6 +26,7 @@ import 'recommendation_provider.dart';
 import 'secure_credential_store.dart';
 import 'single_flight_resolver.dart';
 import 'stream_resolver.dart';
+import 'streaming_logger.dart';
 import 'streaming_provider.dart';
 import 'webview_auth_service.dart';
 import 'yt_dlp_service.dart';
@@ -108,7 +109,8 @@ class StreamingManager extends ChangeNotifier {
             (!Platform.environment.containsKey('FLUTTER_TEST') ||
                 ytmPotProvider != null),
         _webViewAuthService =
-            webViewAuthService ?? LocalBrowserAuthService(),
+            webViewAuthService ??
+            LocalBrowserAuthService(lifecycleBinder: sidecarLifecycleBinder),
         ytDlpService = ytDlpService ?? YtDlpService.instance,
         recommendationsCacheFile =
             recommendationsCacheFile ?? _defaultRecommendationsCacheFileImpl(),
@@ -129,6 +131,9 @@ class StreamingManager extends ChangeNotifier {
       onStateChanged: _safeNotify,
     );
     singleFlightResolver.attachAuthManager(authManager);
+    if (sidecarLifecycleBinder != null && !this.ytDlpService.hasLifecycleBinder) {
+      this.ytDlpService.setLifecycleBinder(sidecarLifecycleBinder);
+    }
     _initProvidersAndResolvers(
       customProviders: providers,
       httpClientFactory: httpClientFactory,

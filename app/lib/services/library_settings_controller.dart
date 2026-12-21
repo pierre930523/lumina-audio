@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:material_ui/material_ui.dart';
 
 import '../models/ingestion_models.dart';
+import 'platform/file_picker_service.dart';
 
 class MusicFolderEntry {
   final String path;
@@ -33,6 +34,10 @@ class MusicFolderEntry {
 }
 
 class LibrarySettingsController extends ChangeNotifier {
+  final FilePickerService? filePicker;
+
+  LibrarySettingsController({this.filePicker});
+
   /// Infers default [WatchMode] from a directory root path (UNC/SMB/WebDAV
   /// paths use `nasPolling`, local filesystem paths use `nativeOs`).
   static WatchMode inferWatchModeForPath(String rawPath) {
@@ -314,29 +319,10 @@ class LibrarySettingsController extends ChangeNotifier {
     _save();
   }
 
-  /// Opens native Windows folder picker dialog on desktop runtime (skipped in tests).
-  Future<String?> pickFolderNative() async {
-    if (!Platform.isWindows || Platform.environment.containsKey('FLUTTER_TEST')) {
-      return null;
-    }
-    try {
-      final result = await Process.run('powershell', [
-        '-NoProfile',
-        '-STA',
-        '-Command',
-        "Add-Type -AssemblyName System.Windows.Forms; "
-            "\$dlg = New-Object System.Windows.Forms.FolderBrowserDialog; "
-            "\$dlg.Description = '選擇要加入 Lumina Audio 的音樂資料夾'; "
-            "\$dlg.ShowNewFolderButton = \$false; "
-            "if (\$dlg.ShowDialog() -eq [System.Windows.Forms.DialogResult]::OK) { Write-Output \$dlg.SelectedPath }",
-      ]);
-      if (result.exitCode == 0) {
-        final chosen = result.stdout.toString().trim();
-        if (chosen.isNotEmpty) return chosen;
-      }
-    } catch (_) {
-      // Fallback cleanly if dialog fails or is cancelled.
-    }
-    return null;
+  /// Opens native folder picker dialog via [FilePickerService] (skipped in tests).
+  Future<String?> pickFolderNative() {
+    return (filePicker ?? FilePickerService.instance).pickDirectory(
+      title: '選擇要加入 Lumina Audio 的音樂資料夾',
+    );
   }
 }

@@ -114,6 +114,22 @@ class CoordinatingAudioService
       coordinator.queueUpdatedStream;
 
   @override
+  Stream<SystemMediaControlEvent> get systemMediaEventStream =>
+      inner.systemMediaEventStream;
+
+  @override
+  void setSystemMediaControlsEnabled(bool enabled) =>
+      inner.setSystemMediaControlsEnabled(enabled);
+
+  @override
+  void updateNativeMediaMetadata(Map<String, dynamic> payload) =>
+      inner.updateNativeMediaMetadata(payload);
+
+  @override
+  void updateNativeMediaPlayback(Map<String, dynamic> payload) =>
+      inner.updateNativeMediaPlayback(payload);
+
+  @override
   void Function(TrackInfo track)? get hoverPrefetchCallback =>
       coordinator.requestHoverPrefetch;
 

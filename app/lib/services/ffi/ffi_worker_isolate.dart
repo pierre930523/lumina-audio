@@ -45,6 +45,8 @@ class FfiWorkerRouter {
     'get_backup_settings',
     'list_backup_history',
     'get_audio_export_progress',
+    'scrobble_get_status',
+    'ytm_sponsorblock_segments',
   };
 
   static const Set<String> writeOps = <String>{
@@ -105,6 +107,11 @@ class FfiWorkerRouter {
     'export_catalog',
     'start_audio_export',
     'cancel_audio_export',
+    'scrobble_configure_service',
+    'scrobble_set_threshold',
+    'scrobble_now_playing',
+    'scrobble_submit',
+    'scrobble_flush_backlog',
   };
 
   static FfiWorkerLane laneForOp(String op) {

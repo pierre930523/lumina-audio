@@ -108,6 +108,16 @@ List<ProviderStatusInfo> _createDefaultMockProviders() => [
         isConfigured: false,
         isOnline: false,
       ),
+      const ProviderStatusInfo(
+        kind: 'opensubsonic',
+        isConfigured: false,
+        isOnline: false,
+      ),
+      const ProviderStatusInfo(
+        kind: 'jellyfin',
+        isConfigured: false,
+        isOnline: false,
+      ),
     ];
 
 List<TrackInfo> _createDefaultMockQueue() => [
