@@ -280,7 +280,10 @@ void main() {
         await tester.sendKeyEvent(LogicalKeyboardKey.escape);
         await tester.pumpAndSettle();
 
-        // Find the lowest visible album card above the bottom player bar and right-click near its bottom edge
+        // Find the lowest visible album card inside the clipped grid above the bottom player bar
+        final gridFinder = find.byKey(const Key('album_grid_view'));
+        final gridRect = tester.getRect(gridFinder);
+        final visibleBottom = math.min(gridRect.bottom, capsuleRect.top);
         final cards = find.byType(AlbumCollectionCard);
         final cardRects = cards
             .evaluate()
@@ -290,20 +293,20 @@ void main() {
                 ))
             .where(
               (entry) =>
-                  entry.rect.top < capsuleRect.top - 24.0 &&
+                  entry.rect.top < visibleBottom - 24.0 &&
                   entry.rect.bottom > entry.rect.top,
             )
             .toList()
           ..sort((a, b) => b.rect.bottom.compareTo(a.rect.bottom));
         expect(cardRects, isNotEmpty);
         final bottomCard = cardRects.first;
-        final desiredBottomY = bottomCard.rect.bottom < capsuleRect.top - 4.0
+        final desiredBottomY = bottomCard.rect.bottom < visibleBottom - 4.0
             ? bottomCard.rect.bottom - 6.0
-            : capsuleRect.top - 12.0;
+            : visibleBottom - 12.0;
         final nearBottomPoint = Offset(
           bottomCard.rect.center.dx,
           desiredBottomY
-              .clamp(bottomCard.rect.top + 8.0, capsuleRect.top - 6.0)
+              .clamp(bottomCard.rect.top + 8.0, visibleBottom - 6.0)
               .toDouble(),
         );
         await _secondaryTapAt(tester, nearBottomPoint);
@@ -315,8 +318,6 @@ void main() {
         await tester.pumpAndSettle();
 
         // Ensure alb-01's cover (including bottom-right ... button) is visible above capsule
-        final gridFinder = find.byKey(const Key('album_grid_view'));
-        final gridRect = tester.getRect(gridFinder);
         final coverFinder = find.descendant(
           of: find.byKey(const Key('album_card_alb-01')),
           matching: find.byType(AlbumArtworkView),

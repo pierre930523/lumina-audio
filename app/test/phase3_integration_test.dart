@@ -671,7 +671,10 @@ void main() {
         );
 
         // Select Track loudness normalization -> persists to audioService DSP config.
-        await tester.tap(find.byKey(const Key('chip_loudness_mode_track')));
+        final trackChip = find.byKey(const Key('chip_loudness_mode_track'));
+        await tester.ensureVisible(trackChip);
+        await tester.pumpAndSettle();
+        await tester.tap(trackChip);
         await tester.pumpAndSettle();
         expect(
           (await audioService.getDspConfig()).replayGainMode,
@@ -679,7 +682,10 @@ void main() {
         );
 
         // Select Album loudness normalization.
-        await tester.tap(find.byKey(const Key('chip_loudness_mode_album')));
+        final albumChip = find.byKey(const Key('chip_loudness_mode_album'));
+        await tester.ensureVisible(albumChip);
+        await tester.pumpAndSettle();
+        await tester.tap(albumChip);
         await tester.pumpAndSettle();
         expect(
           (await audioService.getDspConfig()).replayGainMode,
@@ -694,13 +700,14 @@ void main() {
           find.byKey(const Key('badge_loudness_strict_locked')),
           findsOneWidget,
         );
-        final offChip = tester.widget<ChoiceChip>(
-          find.byKey(const Key('chip_loudness_mode_off')),
-        );
+        final offChipFinder = find.byKey(const Key('chip_loudness_mode_off'));
+        await tester.ensureVisible(offChipFinder);
+        await tester.pumpAndSettle();
+        final offChip = tester.widget<ChoiceChip>(offChipFinder);
         expect(offChip.onSelected, isNull);
 
         // Tapping disabled chip does NOT alter replayGainMode.
-        await tester.tap(find.byKey(const Key('chip_loudness_mode_off')));
+        await tester.tap(offChipFinder);
         await tester.pumpAndSettle();
         expect(
           (await audioService.getDspConfig()).replayGainMode,
