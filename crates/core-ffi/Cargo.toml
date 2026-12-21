@@ -6,6 +6,10 @@ edition.workspace = true
 [lib]
 crate-type = ["cdylib", "staticlib", "rlib"]
 
+[[bin]]
+name = "lumina"
+path = "src/bin/lumina.rs"
+
 [dependencies]
 anyhow = { workspace = true }
 base64 = { workspace = true }
@@ -14,16 +18,28 @@ core-db = { path = "../core-db" }
 core-providers = { path = "../core-providers" }
 core-server = { path = "../core-server" }
 core-types = { path = "../core-types" }
+discord-rich-presence = { workspace = true }
+interprocess = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
+sha2 = { workspace = true }
+souvlaki = { workspace = true }
 tokio = { workspace = true }
 tokio-util = { workspace = true }
 tracing = { workspace = true }
+url = { workspace = true }
 uuid = { workspace = true }
 
 [target.'cfg(target_os = "windows")'.dependencies]
 windows = { workspace = true, features = [
     "Win32_Foundation",
+    "Win32_Graphics_Gdi",
+    "Win32_System_Com",
     "Win32_System_JobObjects",
+    "Win32_System_LibraryLoader",
     "Win32_System_Threading",
+    "Win32_UI_WindowsAndMessaging",
 ] }
+
+[dev-dependencies]
+tempfile = { workspace = true }

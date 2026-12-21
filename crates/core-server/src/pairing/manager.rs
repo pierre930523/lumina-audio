@@ -5,6 +5,7 @@ use core_db::{DbError, PairedClient, PairingRepository, SqlitePool};
 use sha2::{Digest, Sha256};
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Instant;
 use tokio::sync::{Mutex, RwLock};
 
@@ -15,6 +16,7 @@ pub struct PinPairingManager {
     token_hashes: Arc<RwLock<HashSet<String>>>,
     rate_limiter: Arc<Mutex<PinRateLimiter>>,
     db_pool: Option<SqlitePool>,
+    db_load_count: Arc<AtomicU64>,
 }
 
 impl Default for PinPairingManager {
@@ -31,7 +33,13 @@ impl PinPairingManager {
             token_hashes: Arc::new(RwLock::new(HashSet::new())),
             rate_limiter: Arc::new(Mutex::new(PinRateLimiter::new(max_failures))),
             db_pool,
+            db_load_count: Arc::new(AtomicU64::new(0)),
         }
+    }
+
+    /// Number of times persisted token hashes have been queried from SQLite.
+    pub fn db_load_count(&self) -> u64 {
+        self.db_load_count.load(Ordering::SeqCst)
     }
 
     /// Sets or updates the SQLite pool for persisting paired clients.
@@ -111,13 +119,27 @@ impl PinPairingManager {
         let token = format!("lum_sec_{}", hex::encode(rand::random::<[u8; 24]>()));
         let token_hash = hex::encode(Sha256::digest(token.as_bytes()));
 
-        // 7. Store in in-memory token_hashes cache
+        // 7. Persist to SQLite (if configured) and sync in-memory token_hashes cache
+        let replaced_hashes: Vec<String> = if let Some(pool) = &self.db_pool {
+            PairingRepository::list_paired_clients(pool)
+                .await
+                .unwrap_or_default()
+                .into_iter()
+                .filter(|c| c.id == client_id && c.token_hash != token_hash)
+                .map(|c| c.token_hash)
+                .collect()
+        } else {
+            Vec::new()
+        };
+
         {
             let mut hashes = self.token_hashes.write().await;
+            for old in &replaced_hashes {
+                hashes.remove(old);
+            }
             hashes.insert(token_hash.clone());
         }
 
-        // 8. Persist to SQLite if DB pool is configured
         if let Some(pool) = &self.db_pool {
             let now_str = chrono::Utc::now().to_rfc3339();
             let client = PairedClient {
@@ -163,9 +185,45 @@ impl PinPairingManager {
         hashes.insert(token_hash.to_string());
     }
 
+    /// Removes a token hash from the in-memory authorization cache.
+    pub async fn revoke_token_hash(&self, token_hash: &str) -> bool {
+        let mut hashes = self.token_hashes.write().await;
+        hashes.remove(token_hash)
+    }
+
+    /// Removes a raw Bearer token from the in-memory authorization cache.
+    pub async fn revoke_token(&self, token: &str) -> bool {
+        let token_hash = hex::encode(Sha256::digest(token.as_bytes()));
+        self.revoke_token_hash(&token_hash).await
+    }
+
+    /// Deletes a paired client from SQLite (if configured) and immediately evicts
+    /// its token hash(es) from the in-memory cache.
+    pub async fn revoke_client(&self, client_id: &str) -> Result<bool, DbError> {
+        if let Some(pool) = &self.db_pool {
+            let clients = PairingRepository::list_paired_clients(pool).await?;
+            let removed_hashes: Vec<String> = clients
+                .into_iter()
+                .filter(|c| c.id == client_id)
+                .map(|c| c.token_hash)
+                .collect();
+            let deleted = PairingRepository::delete_paired_client(pool, client_id).await?;
+            if !removed_hashes.is_empty() {
+                let mut hashes = self.token_hashes.write().await;
+                for h in removed_hashes {
+                    hashes.remove(&h);
+                }
+            }
+            Ok(deleted)
+        } else {
+            Ok(false)
+        }
+    }
+
     /// Loads persisted token hashes from the SQLite database.
     pub async fn load_tokens_from_db(&self) -> Result<usize, DbError> {
         if let Some(pool) = &self.db_pool {
+            self.db_load_count.fetch_add(1, Ordering::SeqCst);
             let rows = PairingRepository::list_paired_token_hashes(pool).await?;
             let count = rows.len();
             let mut hashes = self.token_hashes.write().await;

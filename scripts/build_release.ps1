@@ -31,6 +31,7 @@ $RepoRoot = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 $AppDir = Join-Path $RepoRoot 'app'
 $VendorBinDir = Join-Path $RepoRoot 'app\windows\vendor\bin'
 $CoreFfiDll = Join-Path $RepoRoot 'target\release\core_ffi.dll'
+$LuminaCliExe = Join-Path $RepoRoot 'target\release\lumina.exe'
 $ReleaseDir = Join-Path $RepoRoot 'app\build\windows\x64\runner\Release'
 $PrepareDepsScript = Join-Path $PSScriptRoot 'prepare_release_deps.ps1'
 
@@ -108,9 +109,10 @@ $null = Assert-NonEmptyFile -Path (Join-Path $VendorBinDir 'THIRD_PARTY_LICENSES
 Write-Host "  [OK] THIRD_PARTY_LICENSES.txt" -ForegroundColor Green
 
 Write-Host ""
-Write-Host "[Step 3/5] Checking Rust core_ffi.dll ..." -ForegroundColor Cyan
-if (-not (Test-Path -LiteralPath $CoreFfiDll -PathType Leaf) -or (Get-Item -LiteralPath $CoreFfiDll).Length -le 0) {
-    Write-Host "  Building target/release/core_ffi.dll ..." -ForegroundColor Yellow
+Write-Host "[Step 3/5] Checking Rust core_ffi.dll & lumina.exe ..." -ForegroundColor Cyan
+if (-not (Test-Path -LiteralPath $CoreFfiDll -PathType Leaf) -or (Get-Item -LiteralPath $CoreFfiDll).Length -le 0 -or
+    -not (Test-Path -LiteralPath $LuminaCliExe -PathType Leaf) -or (Get-Item -LiteralPath $LuminaCliExe).Length -le 0) {
+    Write-Host "  Building target/release/core_ffi.dll & lumina.exe ..." -ForegroundColor Yellow
     Push-Location $RepoRoot
     try {
         & cargo build --release -p core-ffi
@@ -118,7 +120,9 @@ if (-not (Test-Path -LiteralPath $CoreFfiDll -PathType Leaf) -or (Get-Item -Lite
     } finally { Pop-Location }
 }
 $coreBytes = Assert-NonEmptyFile -Path $CoreFfiDll -Label 'target/release/core_ffi.dll'
+$cliBytes = Assert-NonEmptyFile -Path $LuminaCliExe -Label 'target/release/lumina.exe'
 Write-Host ("  [OK] target/release/core_ffi.dll ({0:N0} bytes)" -f $coreBytes) -ForegroundColor Green
+Write-Host ("  [OK] target/release/lumina.exe ({0:N0} bytes)" -f $cliBytes) -ForegroundColor Green
 
 Write-Host ""
 Write-Host "[Step 4/5] Running flutter build windows --release in $AppDir ..." -ForegroundColor Cyan
@@ -130,7 +134,7 @@ try {
 
 Write-Host ""
 Write-Host "[Step 5/5] Verifying Release deliverables in $ReleaseDir ..." -ForegroundColor Cyan
-$requiredReleaseFiles = @('lumina_app.exe', 'core_ffi.dll', 'flutter_windows.dll', 'WebView2Loader.dll', 'THIRD_PARTY_LICENSES.txt')
+$requiredReleaseFiles = @('lumina_app.exe', 'lumina.exe', 'core_ffi.dll', 'flutter_windows.dll', 'WebView2Loader.dll', 'THIRD_PARTY_LICENSES.txt')
 if ($hasSlimYtDlp) { $requiredReleaseFiles += @('bin\python\python.exe', 'bin\yt-dlp-youtube.pyz') } else { $requiredReleaseFiles += 'bin\yt-dlp.exe' }
 if ($hasQjs) { $requiredReleaseFiles += 'bin\qjs.exe' } else { $requiredReleaseFiles += 'bin\deno.exe' }
 if ($IncludeFfmpeg) { $requiredReleaseFiles += 'bin\ffmpeg.exe' }

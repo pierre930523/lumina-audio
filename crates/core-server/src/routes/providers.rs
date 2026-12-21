@@ -3,8 +3,8 @@ use crate::state::AppState;
 use axum::Json;
 use axum::extract::{Path, State};
 use core_providers::{
-    DeezerConfig, LocalProviderConfig, ProviderRegistry, QobuzConfig, SmbConfig, TidalConfig,
-    WebDavConfig, parse_remote_share_uri,
+    DeezerConfig, JellyfinConfig, LocalProviderConfig, OpenSubsonicConfig, ProviderRegistry,
+    QobuzConfig, SmbConfig, TidalConfig, WebDavConfig, parse_remote_share_uri,
 };
 use core_types::{ProviderKind, QobuzAuthMode};
 use serde::{Deserialize, Serialize};
@@ -59,6 +59,29 @@ pub struct ConfigureDeezerRequest {
 pub struct ConfigureRemoteShareRequest {
     pub uri: String,
     pub domain: Option<String>,
+}
+
+#[derive(Debug, Deserialize)]
+pub struct ConfigureOpenSubsonicRequest {
+    pub disconnect: Option<bool>,
+    pub base_url: Option<String>,
+    pub username: Option<String>,
+    pub password: Option<String>,
+    pub api_key: Option<String>,
+    pub legacy_plain_auth: Option<bool>,
+    pub allow_invalid_certs: Option<bool>,
+    pub verify: Option<bool>,
+}
+
+#[derive(Debug, Deserialize)]
+pub struct ConfigureJellyfinRequest {
+    pub disconnect: Option<bool>,
+    pub base_url: Option<String>,
+    pub username: Option<String>,
+    pub password: Option<String>,
+    pub api_key: Option<String>,
+    pub user_id: Option<String>,
+    pub verify: Option<bool>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -253,6 +276,144 @@ pub async fn configure_smb(
         "status": "configured",
         "provider": "smb",
     })))
+}
+
+pub async fn configure_opensubsonic(
+    State(state): State<Arc<AppState>>,
+    Json(req): Json<ConfigureOpenSubsonicRequest>,
+) -> Result<Json<serde_json::Value>, ServerError> {
+    if req.disconnect.unwrap_or(false) {
+        state
+            .provider_manager
+            .disconnect_provider(ProviderKind::OpenSubsonic)
+            .await
+            .map_err(|e| ServerError::BadRequest(e.to_string()))?;
+        return Ok(Json(serde_json::json!({
+            "status": "disconnected",
+            "provider": "opensubsonic",
+        })));
+    }
+    let base_url = req
+        .base_url
+        .filter(|s| !s.trim().is_empty())
+        .ok_or_else(|| ServerError::BadRequest("base_url is required".to_string()))?;
+    let mut cfg = if let Some(key) = req.api_key.filter(|s| !s.trim().is_empty()) {
+        OpenSubsonicConfig::with_api_key(base_url, key)
+    } else {
+        OpenSubsonicConfig::with_password(
+            base_url,
+            req.username.unwrap_or_default(),
+            req.password.unwrap_or_default(),
+        )
+    };
+    cfg.legacy_plain_auth = req.legacy_plain_auth.unwrap_or(false);
+    cfg.allow_invalid_certs = req.allow_invalid_certs.unwrap_or(false);
+    let test_res = state
+        .provider_manager
+        .configure_opensubsonic(cfg, req.verify.unwrap_or(false))
+        .await
+        .map_err(|e| ServerError::BadRequest(e.to_string()))?;
+    Ok(Json(serde_json::json!({
+        "status": "configured",
+        "provider": "opensubsonic",
+        "test": test_res,
+    })))
+}
+
+pub async fn configure_jellyfin(
+    State(state): State<Arc<AppState>>,
+    Json(req): Json<ConfigureJellyfinRequest>,
+) -> Result<Json<serde_json::Value>, ServerError> {
+    if req.disconnect.unwrap_or(false) {
+        state
+            .provider_manager
+            .disconnect_provider(ProviderKind::Jellyfin)
+            .await
+            .map_err(|e| ServerError::BadRequest(e.to_string()))?;
+        return Ok(Json(serde_json::json!({
+            "status": "disconnected",
+            "provider": "jellyfin",
+        })));
+    }
+    let base_url = req
+        .base_url
+        .filter(|s| !s.trim().is_empty())
+        .ok_or_else(|| ServerError::BadRequest("base_url is required".to_string()))?;
+    let cfg = if let Some(key) = req.api_key.filter(|s| !s.trim().is_empty()) {
+        JellyfinConfig::with_api_key(base_url, key, req.user_id)
+    } else {
+        JellyfinConfig::with_credentials(
+            base_url,
+            req.username.unwrap_or_default(),
+            req.password.unwrap_or_default(),
+        )
+    };
+    let test_res = state
+        .provider_manager
+        .configure_jellyfin(cfg, req.verify.unwrap_or(false))
+        .await
+        .map_err(|e| ServerError::BadRequest(e.to_string()))?;
+    Ok(Json(serde_json::json!({
+        "status": "configured",
+        "provider": "jellyfin",
+        "test": test_res,
+    })))
+}
+
+pub async fn test_provider_connection(
+    State(state): State<Arc<AppState>>,
+    Path(kind_str): Path<String>,
+    Json(payload): Json<serde_json::Value>,
+) -> Result<Json<serde_json::Value>, ServerError> {
+    let kind =
+        ProviderKind::from_str(&kind_str).map_err(|e| ServerError::BadRequest(e.to_string()))?;
+    let res = match kind {
+        ProviderKind::OpenSubsonic => {
+            let req: ConfigureOpenSubsonicRequest = serde_json::from_value(payload)
+                .map_err(|e| ServerError::BadRequest(e.to_string()))?;
+            let base = req.base_url.unwrap_or_default();
+            let mut cfg = if let Some(key) = req.api_key.filter(|s| !s.trim().is_empty()) {
+                OpenSubsonicConfig::with_api_key(base, key)
+            } else {
+                OpenSubsonicConfig::with_password(
+                    base,
+                    req.username.unwrap_or_default(),
+                    req.password.unwrap_or_default(),
+                )
+            };
+            cfg.allow_invalid_certs = req.allow_invalid_certs.unwrap_or(false);
+            state
+                .provider_manager
+                .test_opensubsonic_connection(cfg)
+                .await
+                .map_err(|e| ServerError::BadRequest(e.to_string()))?
+        }
+        ProviderKind::Jellyfin => {
+            let req: ConfigureJellyfinRequest = serde_json::from_value(payload)
+                .map_err(|e| ServerError::BadRequest(e.to_string()))?;
+            let base = req.base_url.unwrap_or_default();
+            let cfg = if let Some(key) = req.api_key.filter(|s| !s.trim().is_empty()) {
+                JellyfinConfig::with_api_key(base, key, req.user_id)
+            } else {
+                JellyfinConfig::with_credentials(
+                    base,
+                    req.username.unwrap_or_default(),
+                    req.password.unwrap_or_default(),
+                )
+            };
+            state
+                .provider_manager
+                .test_jellyfin_connection(cfg)
+                .await
+                .map_err(|e| ServerError::BadRequest(e.to_string()))?
+        }
+        _ => {
+            return Err(ServerError::BadRequest(format!(
+                "Provider '{kind}' does not support connection testing"
+            )));
+        }
+    };
+    Ok(Json(serde_json::to_value(res).unwrap_or_default()))
 }
 
 pub async fn configure_local(

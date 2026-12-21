@@ -53,15 +53,17 @@ pub(crate) fn restart_embedded_server(
     let db_pool = engine.db_pool.read().ok().and_then(|g| g.clone());
     let player = engine.player.read().ok().and_then(|g| g.clone());
 
+    let bind_host = if enable_mdns { "0.0.0.0" } else { "127.0.0.1" };
     let (listener, bound_port) = engine.runtime.block_on(async move {
-        let primary = format!("0.0.0.0:{}", requested_port);
+        let primary = format!("{}:{}", bind_host, requested_port);
         match tokio::net::TcpListener::bind(&primary).await {
             Ok(l) => {
                 let p = l.local_addr().map(|a| a.port()).unwrap_or(requested_port);
                 Ok((l, p))
             }
             Err(_) => {
-                let l = tokio::net::TcpListener::bind("0.0.0.0:0").await?;
+                let fallback = format!("{}:0", bind_host);
+                let l = tokio::net::TcpListener::bind(&fallback).await?;
                 let p = l.local_addr().map(|a| a.port()).unwrap_or(0);
                 Ok::<_, std::io::Error>((l, p))
             }

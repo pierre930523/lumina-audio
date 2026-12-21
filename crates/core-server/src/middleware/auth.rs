@@ -28,11 +28,7 @@ pub async fn auth_middleware(
     };
 
     if !state.pairing_manager.is_token_valid(token).await {
-        // Check DB-persisted tokens lazily in case the server restarted since pairing
-        let _ = state.pairing_manager.load_tokens_from_db().await;
-        if !state.pairing_manager.is_token_valid(token).await {
-            return Err(ServerError::Unauthorized);
-        }
+        return Err(ServerError::Unauthorized);
     }
 
     Ok(next.run(req).await)

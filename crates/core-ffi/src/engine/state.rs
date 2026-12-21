@@ -1,8 +1,8 @@
 use core_audio::AudioPlayer;
 use core_audio::network_monitor::NetworkMonitor;
 use core_audio::streaming::L2CacheManager;
-use core_db::{FallbackCredentialStore, MemoryCredentialStore, SqlitePool};
-use core_providers::{IngestionPipeline, ProviderManager, StorageWatcherManager};
+use core_db::{CredentialStore, FallbackCredentialStore, KeyringStore, SqlitePool};
+use core_providers::{IngestionPipeline, ProviderManager, ScrobbleManager, StorageWatcherManager};
 use core_server::zones::ZoneManager;
 use core_types::{LuminaError, QueueState, RepeatMode};
 use std::sync::atomic::{AtomicBool, AtomicI32, AtomicU16, AtomicU64};
@@ -83,27 +83,28 @@ pub struct EngineState {
     pub provider_manager: Arc<ProviderManager>,
     pub active_profile_id: RwLock<Option<String>>,
     pub zone_manager: Arc<ZoneManager>,
+    pub scrobble_cred_store: Arc<dyn CredentialStore>,
+    pub scrobble_manager: RwLock<Option<Arc<ScrobbleManager>>>,
     pub ingestion_pipeline: RwLock<Option<IngestionPipeline>>,
     pub watcher_manager: RwLock<Option<StorageWatcherManager>>,
     pub scan_progress_relay_task: Mutex<Option<tokio::task::JoinHandle<()>>>,
 }
 
 impl EngineState {
-    pub fn new() -> Self {
+    pub fn try_new() -> std::io::Result<Self> {
         let runtime = tokio::runtime::Builder::new_multi_thread()
             .worker_threads(4)
             .enable_all()
-            .build()
-            .expect("create FFI tokio runtime");
-        let cred_store = Arc::new(FallbackCredentialStore::new(Arc::new(
-            MemoryCredentialStore::new(),
-        )));
+            .build()?;
+        let cred_store: Arc<dyn CredentialStore> =
+            Arc::new(FallbackCredentialStore::new(Arc::new(KeyringStore::new())));
+        let scrobble_cred_store: Arc<dyn CredentialStore> = Arc::clone(&cred_store);
         let provider_manager = Arc::new(ProviderManager::with_credential_store(cred_store));
         let zone_manager = Arc::new(ZoneManager::new(None));
         let (play_cmd_tx, play_cmd_rx) = watch::channel(None);
         let (standby_cmd_tx, standby_cmd_rx) = watch::channel(None);
 
-        Self {
+        Ok(Self {
             runtime,
             created_at: Instant::now(),
             initialized: AtomicBool::new(false),
@@ -155,23 +156,48 @@ impl EngineState {
             provider_manager,
             active_profile_id: RwLock::new(None),
             zone_manager,
+            scrobble_cred_store,
+            scrobble_manager: RwLock::new(None),
             ingestion_pipeline: RwLock::new(None),
             watcher_manager: RwLock::new(None),
             scan_progress_relay_task: Mutex::new(None),
-        }
+        })
     }
 }
 
-impl Default for EngineState {
-    fn default() -> Self {
-        Self::new()
+static GLOBAL_ENGINE: OnceLock<Result<Arc<EngineState>, String>> = OnceLock::new();
+
+pub fn try_get_engine() -> anyhow::Result<Arc<EngineState>> {
+    match GLOBAL_ENGINE.get_or_init(|| {
+        EngineState::try_new()
+            .map(Arc::new)
+            .map_err(|e| format!("create FFI tokio runtime: {e}"))
+    }) {
+        Ok(engine) => Ok(Arc::clone(engine)),
+        Err(msg) => Err(anyhow::anyhow!("{msg}")),
     }
 }
 
-static GLOBAL_ENGINE: OnceLock<Arc<EngineState>> = OnceLock::new();
+pub fn get_initialized_engine() -> Option<Arc<EngineState>> {
+    GLOBAL_ENGINE
+        .get()
+        .and_then(|res| res.as_ref().ok().cloned())
+}
 
 pub fn get_engine() -> Arc<EngineState> {
-    GLOBAL_ENGINE
-        .get_or_init(|| Arc::new(EngineState::new()))
-        .clone()
+    try_get_engine().unwrap_or_else(|e| panic!("{e}"))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn try_new_and_try_get_engine_succeed() {
+        let local = EngineState::try_new().expect("EngineState::try_new");
+        assert!(!local.initialized.load(std::sync::atomic::Ordering::Relaxed));
+        let global = try_get_engine().expect("try_get_engine");
+        assert!(Arc::ptr_eq(&global, &get_engine()));
+        assert!(get_initialized_engine().is_some());
+    }
 }

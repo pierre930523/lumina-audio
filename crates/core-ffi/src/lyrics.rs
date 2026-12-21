@@ -55,9 +55,38 @@ pub extern "C" fn lumina_lyrics_get(target_json: *const c_char) -> *mut c_char {
         let engine = get_engine();
         let maybe_pool = engine.db_pool.read().ok().and_then(|g| g.clone());
 
-        let res = engine
+        let mut res = engine
             .runtime
             .block_on(LyricsManager::get_lyrics(&target, maybe_pool.as_ref()));
+
+        if (!res.found || res.source == core_providers::LyricsSource::OnlineLrclib)
+            && let Some(ref pool) = maybe_pool
+            && let Some(tid) = target.track_id.as_deref()
+        {
+            let server_lyrics = engine.runtime.block_on(async {
+                let trk = core_db::LibraryRepository::find_track_source_by_id(pool, tid)
+                    .await
+                    .ok()
+                    .flatten()?;
+                if !matches!(
+                    trk.provider,
+                    core_types::ProviderKind::OpenSubsonic | core_types::ProviderKind::Jellyfin
+                ) {
+                    return None;
+                }
+                let prov = engine.provider_manager.registry().get(trk.provider).await?;
+                let raw = prov.get_lyrics(&trk).await.ok().flatten()?;
+                let src = if raw.contains('[') && raw.contains(']') {
+                    core_providers::LyricsSource::EmbeddedSynced
+                } else {
+                    core_providers::LyricsSource::EmbeddedUnsynced
+                };
+                LyricsManager::parse_lyrics_str(&raw, src).filter(|r| r.found)
+            });
+            if let Some(parsed) = server_lyrics {
+                res = parsed;
+            }
+        }
 
         let json_str = serde_json::to_string(&res)?;
         Ok(string_to_c_char(&json_str))

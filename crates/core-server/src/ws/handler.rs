@@ -40,15 +40,9 @@ pub async fn ws_handler(
             .filter(|t| !t.is_empty())
     });
 
-    if let Some(ref tok) = token {
-        if !state.pairing_manager.is_token_valid(tok).await {
-            let _ = state.pairing_manager.load_tokens_from_db().await;
-            if !state.pairing_manager.is_token_valid(tok).await {
-                return Err(ServerError::Unauthorized);
-            }
-        }
-    } else {
-        return Err(ServerError::Unauthorized);
+    match token {
+        Some(ref tok) if state.pairing_manager.is_token_valid(tok).await => {}
+        _ => return Err(ServerError::Unauthorized),
     }
 
     let send_snapshot = query

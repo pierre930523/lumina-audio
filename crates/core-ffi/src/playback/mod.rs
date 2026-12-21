@@ -1,6 +1,7 @@
 pub mod async_control;
 pub mod commands;
 pub mod devices;
+pub mod fast_state;
 pub mod loader;
 pub mod payload;
 pub mod resolver;
@@ -15,6 +16,7 @@ pub use devices::{
     lumina_audio_select_device, lumina_audio_set_buffer_frames, lumina_audio_set_dsd_mode,
     lumina_audio_set_strict_mode,
 };
+pub use fast_state::{LuminaPlaybackFastState, lumina_playback_get_fast_state};
 pub use payload::parse_deck_track_metadata;
 pub use snapshot::{
     lumina_playback_get_state_json, lumina_protocol_snapshot_json, lumina_queue_get_state_json,

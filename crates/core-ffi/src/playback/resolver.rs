@@ -112,6 +112,12 @@ pub(super) async fn resolve_candidate_async(
                 && let Ok(Some(trk)) =
                     LibraryRepository::find_track_source_by_id(&pool, track_id).await
             {
+                if let Ok(Some(spec)) = engine.provider_manager.resolve_source_spec(&trk).await {
+                    return Ok(ResolvedPlaybackCandidate::SourceSpec {
+                        spec,
+                        source_label: trk.provider.display_name().to_string(),
+                    });
+                }
                 if let Ok(resolved) = engine.provider_manager.resolve_stream(&trk).await {
                     let hdr_map: HashMap<String, String> = resolved.headers.into_iter().collect();
                     let h = resolved

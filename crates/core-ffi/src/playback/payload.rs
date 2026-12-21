@@ -72,6 +72,12 @@ fn infer_provider_id(
         if lower.starts_with("webdav:") || lower.starts_with("web_dav:") {
             return Some("web_dav".to_string());
         }
+        if lower.starts_with("opensubsonic:") || lower.starts_with("navidrome:") {
+            return Some("opensubsonic".to_string());
+        }
+        if lower.starts_with("jellyfin:") {
+            return Some("jellyfin".to_string());
+        }
         if lower.starts_with("local:") {
             return Some("local".to_string());
         }
@@ -101,6 +107,12 @@ fn infer_provider_id(
         }
         if lower.contains("webdav") || lower.contains("web_dav") {
             return Some("web_dav".to_string());
+        }
+        if lower.contains("opensubsonic") || lower.contains("navidrome") || lower == "subsonic" {
+            return Some("opensubsonic".to_string());
+        }
+        if lower.contains("jellyfin") {
+            return Some("jellyfin".to_string());
         }
         if lower.contains("local") {
             return Some("local".to_string());

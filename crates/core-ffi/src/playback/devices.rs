@@ -53,7 +53,7 @@ pub extern "C" fn lumina_audio_list_devices() -> *mut c_char {
         } else {
             let real = core_audio::enumerate_cpal_devices();
             if real.is_empty() {
-                let tmp = core_audio::AudioPlayer::new_headless();
+                let tmp = core_audio::AudioPlayer::try_new_headless()?;
                 let list = tmp.list_output_devices();
                 tmp.shutdown();
                 list

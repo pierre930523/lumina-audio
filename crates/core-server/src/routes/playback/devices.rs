@@ -15,10 +15,17 @@ pub async fn list_audio_devices(
         if let Some(player) = player_opt {
             player.list_output_devices()
         } else {
-            let tmp = core_audio::AudioPlayer::new_headless();
-            let devices = tmp.list_output_devices();
-            tmp.shutdown();
-            devices
+            match core_audio::AudioPlayer::try_new_headless() {
+                Ok(tmp) => {
+                    let devices = tmp.list_output_devices();
+                    tmp.shutdown();
+                    devices
+                }
+                Err(err) => {
+                    tracing::warn!("Failed to spawn temporary AudioPlayer for device list: {err}");
+                    Vec::new()
+                }
+            }
         }
     })
     .await

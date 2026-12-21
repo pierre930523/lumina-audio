@@ -82,6 +82,19 @@ pub extern "C" fn lumina_provider_configure(
 
         let engine = get_engine();
         engine.runtime.block_on(async {
+            if let Ok(raw_val) = serde_json::from_str::<serde_json::Value>(cfg_str)
+                && raw_val
+                    .get("disconnect")
+                    .and_then(|v| v.as_bool())
+                    .unwrap_or(false)
+            {
+                engine
+                    .provider_manager
+                    .disconnect_provider(kind)
+                    .await
+                    .map_err(|e| anyhow::anyhow!(e.to_string()))?;
+                return Ok::<_, anyhow::Error>(());
+            }
             match kind {
                 ProviderKind::Local => {
                     let req: LocalCfgJson = serde_json::from_str(cfg_str)?;
@@ -166,6 +179,28 @@ pub extern "C" fn lumina_provider_configure(
                             None,
                         )
                         .await;
+                }
+                ProviderKind::OpenSubsonic => {
+                    let req: crate::remote_providers::OpenSubsonicCfgJson =
+                        serde_json::from_str(cfg_str)?;
+                    let verify = req.verify.unwrap_or(false);
+                    let cfg = crate::remote_providers::build_opensubsonic_config(req)?;
+                    engine
+                        .provider_manager
+                        .configure_opensubsonic(cfg, verify)
+                        .await
+                        .map_err(|e| anyhow::anyhow!(e.to_string()))?;
+                }
+                ProviderKind::Jellyfin => {
+                    let req: crate::remote_providers::JellyfinCfgJson =
+                        serde_json::from_str(cfg_str)?;
+                    let verify = req.verify.unwrap_or(false);
+                    let cfg = crate::remote_providers::build_jellyfin_config(req)?;
+                    engine
+                        .provider_manager
+                        .configure_jellyfin(cfg, verify)
+                        .await
+                        .map_err(|e| anyhow::anyhow!(e.to_string()))?;
                 }
                 ProviderKind::AppleMusic | ProviderKind::YouTubeMusic => {
                     return Err(anyhow::anyhow!(

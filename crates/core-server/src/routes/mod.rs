@@ -8,7 +8,7 @@ pub mod queue;
 pub mod snapshot;
 pub mod zones;
 
-use crate::middleware::{auth_middleware, build_body_limit_layer, build_cors_layer};
+use crate::middleware::{auth_middleware, build_body_limit_layer, build_cors_layer_with_origins};
 use crate::state::AppState;
 use crate::ws::ws_handler;
 use axum::middleware;
@@ -33,6 +33,13 @@ async fn get_info() -> Json<serde_json::Value> {
 }
 
 pub fn build_router(state: Arc<AppState>) -> Router {
+    build_router_with_allowed_origins(state, Vec::new())
+}
+
+pub fn build_router_with_allowed_origins(
+    state: Arc<AppState>,
+    allowed_origins: Vec<String>,
+) -> Router {
     // Protected routes requiring Bearer authentication
     let protected_routes = Router::new()
         .route("/api/v1/snapshot", get(snapshot::get_snapshot))
@@ -333,7 +340,19 @@ pub fn build_router(state: Arc<AppState>) -> Router {
             post(providers::configure_webdav),
         )
         .route("/api/v1/providers/smb", post(providers::configure_smb))
+        .route(
+            "/api/v1/providers/opensubsonic",
+            post(providers::configure_opensubsonic),
+        )
+        .route(
+            "/api/v1/providers/jellyfin",
+            post(providers::configure_jellyfin),
+        )
         .route("/api/v1/providers/local", post(providers::configure_local))
+        .route(
+            "/api/v1/providers/{kind}/test",
+            post(providers::test_provider_connection),
+        )
         .route(
             "/api/v1/providers/{kind}/sync",
             post(providers::sync_provider),
@@ -366,6 +385,6 @@ pub fn build_router(state: Arc<AppState>) -> Router {
         .merge(public_routes)
         .merge(protected_routes)
         .with_state(state)
-        .layer(build_cors_layer())
+        .layer(build_cors_layer_with_origins(allowed_origins))
         .layer(build_body_limit_layer())
 }

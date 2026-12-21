@@ -75,8 +75,8 @@ fn derive_audio_quality(player: &AudioPlayer) -> Option<AudioQualityInfo> {
     ))
 }
 
-struct CanonicalPlaybackSnapshotParts {
-    state: PlaybackState,
+pub(crate) struct CanonicalPlaybackSnapshotParts {
+    pub(crate) state: PlaybackState,
     dual_deck: DualDeckStatusSnapshot,
     current_track_deck: Option<DeckTrackMetadata>,
     epoch: u64,
@@ -84,7 +84,9 @@ struct CanonicalPlaybackSnapshotParts {
     loaded_request_id: u64,
 }
 
-fn build_canonical_playback_state(engine: &EngineState) -> CanonicalPlaybackSnapshotParts {
+pub(crate) fn build_canonical_playback_state(
+    engine: &EngineState,
+) -> CanonicalPlaybackSnapshotParts {
     let play_request_id = engine.play_request_id.load(Ordering::SeqCst);
     let loaded_request_id = engine.loaded_request_id.load(Ordering::SeqCst);
     let player_opt = engine.player_clone();

@@ -41,6 +41,7 @@ pub extern "C" fn lumina_library_init(db_path: *const c_char) -> c_int {
         if let Ok(mut lock) = engine.db_pool.write() {
             *lock = Some(pool.clone());
         }
+        crate::scrobble::init_scrobble_manager_for_pool(&engine, pool.clone());
         let _ = engine.init_ingestion_for_pool(pool);
         crate::engine::ensure_backup_scheduler(&engine);
 

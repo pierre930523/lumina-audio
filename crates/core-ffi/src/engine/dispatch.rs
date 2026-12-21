@@ -103,7 +103,7 @@ impl EngineState {
         (pipeline, watcher)
     }
 
-    pub fn init_player(&self, headless: bool) {
+    pub fn init_player(&self, headless: bool) -> Result<(), core_audio::CoreAudioError> {
         if let Ok(mut mon_guard) = self.network_monitor.lock()
             && let Some(prev) = mon_guard.take()
         {
@@ -116,9 +116,9 @@ impl EngineState {
 
         let saved_vol = f32::from_bits(self.volume_bits.load(Ordering::Relaxed) as u32);
         let new_player = if headless {
-            AudioPlayer::new_headless()
+            AudioPlayer::try_new_headless()?
         } else {
-            AudioPlayer::new()
+            AudioPlayer::try_new()?
         };
         new_player.set_dsp_bypass(self.dsp_bypassed.load(Ordering::Relaxed));
         new_player.set_volume(saved_vol);
@@ -198,6 +198,10 @@ impl EngineState {
                 })),
                 on_epoch_changed: Some(Arc::new(|epoch: u64| {
                     crate::streaming_bridge::notify_network_epoch_changed(epoch);
+                    crate::scrobble::trigger_background_backlog_flush(
+                        &get_engine(),
+                        Duration::from_secs(2),
+                    );
                 })),
                 reset_http_pools: true,
                 ..Default::default()
@@ -236,6 +240,13 @@ impl EngineState {
         self.has_real_stream.store(false, Ordering::SeqCst);
         self.initialized.store(true, Ordering::SeqCst);
         self.playback_state.store(1, Ordering::SeqCst); // 1 = Stopped / Ready
+        if !headless {
+            let pm = self.provider_manager.clone();
+            self.runtime.spawn(async move {
+                pm.initialize_credentials().await;
+            });
+        }
+        Ok(())
     }
 
     pub fn reset(&self) {
@@ -304,6 +315,9 @@ impl EngineState {
         }
 
         // 4. Stop ingestion watchers & flush pending background SQLite L1 & L2 cache writes BEFORE closing the pool.
+        if let Ok(mut lock) = self.scrobble_manager.write() {
+            *lock = None;
+        }
         self.shutdown_ingestion();
         crate::l1_cache::flush_pending_writes(self);
         let taken_l2 = self
