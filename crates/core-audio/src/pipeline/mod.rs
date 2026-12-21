@@ -11,7 +11,7 @@ pub mod rt_telemetry;
 pub use fade::{
     AUTO_PREDECODE_REMAINING_MS, AudioFadeControl, FadeDirection, FadeTarget, LinearFadeState,
     MICRO_FADE_MS, MISMATCH_ALIGNMENT_OFFSET_MS, MISMATCH_CROSSFADE_MS, STANDBY_PREDECODE_MS,
-    STARTUP_WATERMARK_MS, TARGET_RING_BUFFER_SECS, apply_fade_ramp_to_wire_bytes,
+    STARTUP_WATERMARK_MS, TARGET_RING_BUFFER_SECS, WireFadeScratch, apply_fade_ramp_to_wire_bytes,
     apply_fade_ramp_to_wire_bytes_guarded, compute_pcm_ring_samples,
     compute_startup_watermark_bytes, compute_startup_watermark_samples, compute_wire_ring_bytes,
     crossfade_wire_bytes, crossfade_wire_bytes_guarded, fade_out_f32_tail,

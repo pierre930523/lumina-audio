@@ -5,6 +5,7 @@ use std::sync::{Arc, OnceLock};
 
 use core_db::{ArtworkCacheEntry, LibraryRepository, SqlitePool};
 use core_types::{ArtworkResult, ArtworkSourceKind, PictureType};
+use fast_image_resize::{FilterType, ResizeAlg, ResizeOptions, Resizer};
 use image::GenericImageView;
 use sha2::{Digest, Sha256};
 use tokio::sync::Semaphore;
@@ -287,7 +288,7 @@ pub(super) async fn process_image_bytes(
 
         let (final_img, final_w, final_h, scaled) =
             if max_dim > 0 && (orig_w > max_dim || orig_h > max_dim) {
-                let resized = img.thumbnail(max_dim, max_dim);
+                let resized = downscale_cover_simd(&img, max_dim);
                 let (rw, rh) = resized.dimensions();
                 (Some(resized), rw, rh, true)
             } else {
@@ -379,6 +380,36 @@ fn sanitize_filename(key: &str) -> String {
         .collect()
 }
 
+fn downscale_cover_simd(img: &image::DynamicImage, max_dim: u32) -> image::DynamicImage {
+    let (orig_w, orig_h) = img.dimensions();
+    if orig_w == 0 || orig_h == 0 || max_dim == 0 {
+        return img.clone();
+    }
+    let ratio =
+        (f64::from(max_dim) / f64::from(orig_w)).min(f64::from(max_dim) / f64::from(orig_h));
+    let dst_w = ((f64::from(orig_w) * ratio).round() as u32).clamp(1, max_dim);
+    let dst_h = ((f64::from(orig_h) * ratio).round() as u32).clamp(1, max_dim);
+
+    let options = ResizeOptions::new().resize_alg(ResizeAlg::Convolution(FilterType::Lanczos3));
+    let mut resizer = Resizer::new();
+
+    if img.color().has_alpha() {
+        let src = img.to_rgba8();
+        let mut dst = image::RgbaImage::new(dst_w, dst_h);
+        if resizer.resize(&src, &mut dst, Some(&options)).is_ok() {
+            return image::DynamicImage::ImageRgba8(dst);
+        }
+    } else {
+        let src = img.to_rgb8();
+        let mut dst = image::RgbImage::new(dst_w, dst_h);
+        if resizer.resize(&src, &mut dst, Some(&options)).is_ok() {
+            return image::DynamicImage::ImageRgb8(dst);
+        }
+    }
+
+    img.thumbnail(max_dim, max_dim)
+}
+
 fn parse_source_kind(s: &str) -> ArtworkSourceKind {
     match s {
         "embedded" => ArtworkSourceKind::Embedded,
@@ -387,5 +418,27 @@ fn parse_source_kind(s: &str) -> ArtworkSourceKind {
         "front" => ArtworkSourceKind::Front,
         "user" => ArtworkSourceKind::User,
         _ => ArtworkSourceKind::Placeholder,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn downscale_cover_simd_preserves_aspect_and_alpha() {
+        let landscape = image::DynamicImage::ImageRgb8(image::RgbImage::new(1200, 600));
+        let scaled_l = downscale_cover_simd(&landscape, 300);
+        assert_eq!(scaled_l.dimensions(), (300, 150));
+        assert!(!scaled_l.color().has_alpha());
+
+        let portrait = image::DynamicImage::ImageRgb8(image::RgbImage::new(600, 1200));
+        let scaled_p = downscale_cover_simd(&portrait, 300);
+        assert_eq!(scaled_p.dimensions(), (150, 300));
+
+        let square_rgba = image::DynamicImage::ImageRgba8(image::RgbaImage::new(800, 800));
+        let scaled_a = downscale_cover_simd(&square_rgba, 256);
+        assert_eq!(scaled_a.dimensions(), (256, 256));
+        assert!(scaled_a.color().has_alpha());
     }
 }

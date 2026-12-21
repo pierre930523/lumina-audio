@@ -344,6 +344,11 @@ fn push_source_cond<'a>(qb: &mut QueryBuilder<'a, Sqlite>, raw: &str, ts: &'stat
         "webdav" | "web_dav" => {
             qb.push(format!("LOWER({ts}.provider_id) IN ('webdav', 'web_dav')"));
         }
+        "opensubsonic" | "open_subsonic" | "open-subsonic" | "subsonic" | "navidrome" => {
+            qb.push(format!(
+                "LOWER({ts}.provider_id) IN ('opensubsonic', 'open_subsonic', 'open-subsonic', 'subsonic', 'navidrome')"
+            ));
+        }
         "apple_music" | "applemusic" => {
             qb.push(format!(
                 "LOWER({ts}.provider_id) IN ('apple_music', 'applemusic')"

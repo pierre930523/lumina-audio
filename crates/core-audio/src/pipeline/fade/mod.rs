@@ -111,6 +111,36 @@ pub const fn is_fade_permitted(wire: WireSampleFormat, strict_bit_perfect: bool)
         )
 }
 
+/// Reusable byte scratch buffer for wire fade/crossfade passes.
+/// Pre-allocate off the RT thread; subsequent `prepare(len)` calls within capacity perform zero allocations.
+#[derive(Debug, Default)]
+pub struct WireFadeScratch {
+    buf: Vec<u8>,
+}
+
+impl WireFadeScratch {
+    pub fn with_capacity(cap: usize) -> Self {
+        Self {
+            buf: Vec::with_capacity(cap),
+        }
+    }
+
+    #[inline]
+    pub fn prepare(&mut self, len: usize) -> &mut [u8] {
+        if self.buf.len() < len {
+            self.buf.resize(len, 0);
+        } else {
+            self.buf[..len].fill(0);
+        }
+        &mut self.buf[..len]
+    }
+
+    #[inline]
+    pub fn capacity(&self) -> usize {
+        self.buf.capacity()
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -148,17 +178,20 @@ mod tests {
             "Strict Bit-Perfect must not alter wire bytes on underrun tail"
         );
 
-        // 3. Crossfade guarded performs verbatim hard-cut from standby
+        // 3. Crossfade guarded performs verbatim hard-cut from standby using reusable scratch
         let standby: Vec<u8> = [1_234i16, -5_678, 9_012, -3_456, 7_890, -2_345]
             .iter()
             .flat_map(|s| s.to_le_bytes())
             .collect();
-        let mut out = vec![0u8; standby.len()];
+        let mut scratch = WireFadeScratch::with_capacity(standby.len());
+        let first_cap = scratch.capacity();
+        let out = scratch.prepare(standby.len());
+        let first_ptr = out.as_ptr();
         let mut pos = 0usize;
         let written = crossfade_wire_bytes_guarded(
             &orig,
             &standby,
-            &mut out,
+            out,
             WireSampleFormat::Int16Le,
             2,
             &mut pos,
@@ -171,6 +204,11 @@ mod tests {
             "Strict Bit-Perfect must hard-cut standby verbatim"
         );
         assert_eq!(pos, 100);
+        // Subsequent prepare() within capacity reuses the same heap allocation.
+        let reused = scratch.prepare(standby.len());
+        assert_eq!(reused.as_ptr(), first_ptr);
+        assert!(reused.iter().all(|&b| b == 0));
+        assert_eq!(scratch.capacity(), first_cap);
 
         // 4. Control constructors honor strict_bit_perfect
         let ctrl = AudioFadeControl::new_for_mode(false, true, false);

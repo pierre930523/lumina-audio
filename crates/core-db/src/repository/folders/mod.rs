@@ -12,6 +12,9 @@ use paths::{WatchedRootInfo, build_folder_chain, clean_display_path, extract_par
 use crate::error::Result;
 use crate::repository::tx::ImmediateTx;
 
+/// Preference flag indicating that one-time `library_folders` backfill has completed.
+pub const FOLDER_BACKFILL_DONE_PREF_KEY: &str = "library_folders_backfill_v1_done";
+
 pub struct FolderRepository;
 
 impl FolderRepository {
@@ -321,8 +324,18 @@ impl FolderRepository {
     }
 
     /// One-time lazy backfill for legacy local tracks whose `folder_id` is `NULL`.
-    /// Performs an O(1) indexed `EXISTS` check first and returns `Ok(0)` immediately if clean.
+    /// Checks an O(1) primary-key flag in `app_preferences` first so clean cold starts
+    /// never scan `track_sources`.
     pub async fn backfill_library_folders_if_needed(pool: &SqlitePool) -> Result<u64> {
+        let done: Option<(String,)> =
+            sqlx::query_as("SELECT value FROM app_preferences WHERE key = ?")
+                .bind(FOLDER_BACKFILL_DONE_PREF_KEY)
+                .fetch_optional(pool)
+                .await?;
+        if done.as_ref().map(|(v,)| v.as_str()) == Some("1") {
+            return Ok(0);
+        }
+
         let (needs_backfill,): (i32,) = sqlx::query_as(
             "SELECT EXISTS( \
                  SELECT 1 FROM track_sources \
@@ -335,6 +348,23 @@ impl FolderRepository {
         .await?;
 
         if needs_backfill == 0 {
+            // Only mark the one-time backfill flag on populated DBs so fresh/empty
+            // databases (and test fixtures seeding legacy rows after open) still run it.
+            let (has_tracks,): (i32,) =
+                sqlx::query_as("SELECT EXISTS(SELECT 1 FROM track_sources)")
+                    .fetch_one(pool)
+                    .await?;
+            if has_tracks != 0 {
+                let now = Utc::now().to_rfc3339();
+                sqlx::query(
+                    "INSERT INTO app_preferences (key, value, updated_at) VALUES (?, '1', ?) \
+                     ON CONFLICT(key) DO UPDATE SET value = '1', updated_at = excluded.updated_at",
+                )
+                .bind(FOLDER_BACKFILL_DONE_PREF_KEY)
+                .bind(now)
+                .execute(pool)
+                .await?;
+            }
             return Ok(0);
         }
 
@@ -377,6 +407,15 @@ impl FolderRepository {
             }
 
             Self::recompute_all_folder_counts_tx(tx.conn()).await?;
+            let now = Utc::now().to_rfc3339();
+            sqlx::query(
+                "INSERT INTO app_preferences (key, value, updated_at) VALUES (?, '1', ?) \
+                 ON CONFLICT(key) DO UPDATE SET value = '1', updated_at = excluded.updated_at",
+            )
+            .bind(FOLDER_BACKFILL_DONE_PREF_KEY)
+            .bind(now)
+            .execute(tx.conn())
+            .await?;
             Ok(updated)
         }
         .await;

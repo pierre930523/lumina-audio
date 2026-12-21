@@ -258,15 +258,13 @@ impl DualDeckWireFeeder {
                 &mut *self.slot_ptrs[target_deck],
             )
         };
-        let mut stack_a = [0u8; 8192];
-        let mut stack_b = [0u8; 8192];
+        let max_bytes = (self.crossfade_scratch_b.len() / bpf) * bpf;
         while self.crossfade_active && *written < needed {
             let rem_cf = self.crossfade_frames.saturating_sub(self.crossfade_pos);
             if rem_cf == 0 {
                 self.crossfade_active = false;
                 break;
             }
-            let max_bytes = (stack_b.len() / bpf) * bpf;
             let cf_raw = (rem_cf * bpf).min(needed - *written).min(max_bytes);
             let cf_aligned = (cf_raw / bpf) * bpf;
             if cf_aligned == 0 {
@@ -275,19 +273,19 @@ impl DualDeckWireFeeder {
             let aa = if read_active {
                 active
                     .consumer
-                    .pop_slice_aligned(&mut stack_a[..cf_aligned], bpf)
+                    .pop_slice_aligned(&mut self.crossfade_scratch_a[..cf_aligned], bpf)
             } else {
                 0
             };
             let ab = standby
                 .consumer
-                .pop_slice_aligned(&mut stack_b[..cf_aligned], bpf);
+                .pop_slice_aligned(&mut self.crossfade_scratch_b[..cf_aligned], bpf);
             if ab == 0 {
                 break;
             }
             let mixed_bytes = crossfade_wire_bytes_guarded(
-                &stack_a[..aa],
-                &stack_b[..ab],
+                &self.crossfade_scratch_a[..aa],
+                &self.crossfade_scratch_b[..ab],
                 &mut out[*written..*written + ab],
                 self.wire,
                 self.out_channels,

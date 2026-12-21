@@ -78,6 +78,14 @@ impl StreamProviderCapabilities {
         Self::new(true, true, true, false, 120)
     }
 
+    pub const fn opensubsonic() -> Self {
+        Self::new(true, true, true, false, 60)
+    }
+
+    pub const fn jellyfin() -> Self {
+        Self::new(true, true, true, false, 60)
+    }
+
     pub const fn apple_music() -> Self {
         Self::new(false, false, false, false, 0)
     }
@@ -93,6 +101,10 @@ impl StreamProviderCapabilities {
             "qobuz" => Self::qobuz(),
             "tidal" => Self::tidal(),
             "deezer" => Self::deezer(),
+            "opensubsonic" | "open_subsonic" | "open-subsonic" | "subsonic" | "navidrome" => {
+                Self::opensubsonic()
+            }
+            "jellyfin" => Self::jellyfin(),
             "apple_music" => Self::apple_music(),
             "local" => Self::local(),
             _ => Self::default(),

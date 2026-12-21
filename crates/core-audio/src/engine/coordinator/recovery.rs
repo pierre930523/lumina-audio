@@ -46,7 +46,18 @@ pub(super) fn handle_hardware_device_event(st: &mut CoordinatorState, event: Dev
             {
                 let resume_pos_ms = position_ms_from_inner(&st.inner);
                 let is_paused = st.inner.paused.load(Ordering::SeqCst);
-                let mut prev = st.active.take().unwrap();
+                let Some(mut prev) = st.active.take() else {
+                    tracing::error!(
+                        "Default device reroute expected active session but found None"
+                    );
+                    record_playback_error_with_code(
+                        &st.inner,
+                        "Default device reroute failed: missing active session".to_string(),
+                        Some("DEVICE_LOST"),
+                        None,
+                    );
+                    return;
+                };
                 let path = prev.path.clone();
                 let source_label = prev.source_label.clone();
                 let prev_origin = prev.origin.clone();
@@ -328,7 +339,19 @@ pub(super) fn handle_reroute_output(
         let is_paused =
             st.inner.paused.load(Ordering::SeqCst) && state != PlaybackLifecycleState::Error as i32;
         let (path, source_label, prev_origin, format, duration_ms, pcm_rate, prev_track_meta) = {
-            let prev = st.active.as_ref().unwrap();
+            let Some(prev) = st.active.as_ref() else {
+                let msg = "Output reroute failed: missing active session";
+                tracing::error!("{msg}");
+                record_playback_error(&st.inner, msg.to_string());
+                notify_reroute_acks(
+                    ack_tx,
+                    extra_reroute_acks,
+                    Err(CoreAudioError::Backend(
+                        crate::error::BackendError::InvalidState(msg.to_string()),
+                    )),
+                );
+                return;
+            };
             (
                 prev.path.clone(),
                 prev.source_label.clone(),
@@ -353,7 +376,19 @@ pub(super) fn handle_reroute_output(
             prev_track_meta,
         )
     } else {
-        let rec = st.saved_recovery.take().unwrap();
+        let Some(rec) = st.saved_recovery.take() else {
+            let msg = "Output reroute failed: missing saved recovery session";
+            tracing::error!("{msg}");
+            record_playback_error(&st.inner, msg.to_string());
+            notify_reroute_acks(
+                ack_tx,
+                extra_reroute_acks,
+                Err(CoreAudioError::Backend(
+                    crate::error::BackendError::InvalidState(msg.to_string()),
+                )),
+            );
+            return;
+        };
         let is_paused = st.inner.paused.load(Ordering::SeqCst) && !rec.was_playing;
         (
             rec.path,

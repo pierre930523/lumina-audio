@@ -71,7 +71,7 @@ impl SymphoniaDecoder {
         self.pending_seek_skip_frames = 0;
 
         let requested_ms = time.as_millis() as u64;
-        let exact_ts = self.time_base.and_then(|tb| {
+        let user_exact_ts = self.time_base.and_then(|tb| {
             if tb.denom > 0 && tb.numer > 0 {
                 let ts = (time.as_nanos().saturating_mul(tb.denom as u128))
                     / (1_000_000_000u128.saturating_mul(tb.numer as u128));
@@ -87,11 +87,12 @@ impl SymphoniaDecoder {
             || (!self.is_segmented
                 && self
                     .total_frames
-                    .is_some_and(|tf| exact_ts.is_some_and(|ts| ts >= tf)));
+                    .is_some_and(|tf| user_exact_ts.is_some_and(|ts| ts >= tf)));
 
         if is_eof_seek {
             self.decoder.reset();
             self.at_eof = true;
+            self.remaining_play_frames = self.max_play_frames.map(|_| 0);
             let eof_ts = self.total_frames.unwrap_or(0);
             let actual_ms = self
                 .duration
@@ -113,6 +114,28 @@ impl SymphoniaDecoder {
         {
             return self.seek_segmented(Arc::clone(bridge_arc), requested_ms);
         }
+
+        let user_frames = ((time
+            .as_nanos()
+            .saturating_mul(self.sample_rate.max(1) as u128))
+            / 1_000_000_000u128) as u64;
+        let skip_dur = if self.initial_skip_frames > 0 {
+            Duration::from_secs_f64(
+                self.initial_skip_frames as f64 / self.sample_rate.max(1) as f64,
+            )
+        } else {
+            Duration::ZERO
+        };
+        let container_time = time.saturating_add(skip_dur);
+        let exact_ts = self.time_base.and_then(|tb| {
+            if tb.denom > 0 && tb.numer > 0 {
+                let ts = (container_time.as_nanos().saturating_mul(tb.denom as u128))
+                    / (1_000_000_000u128.saturating_mul(tb.numer as u128));
+                u64::try_from(ts).ok()
+            } else {
+                None
+            }
+        });
 
         let is_backward_flac_seek = !self.is_segmented
             && self.format.codec == AudioCodec::Flac
@@ -153,7 +176,7 @@ impl SymphoniaDecoder {
                 track_id: self.track_id,
             },
             None => SeekTo::Time {
-                time: symphonia::core::units::Time::from(time),
+                time: symphonia::core::units::Time::from(container_time),
                 track_id: Some(self.track_id),
             },
         };
@@ -204,6 +227,8 @@ impl SymphoniaDecoder {
                 }
                 self.decoder.reset();
                 self.last_packet_end_ts = 0;
+                self.pending_seek_skip_frames = self.initial_skip_frames;
+                self.remaining_play_frames = self.max_play_frames;
                 let outcome = SeekOutcome {
                     requested_ms: 0,
                     actual_ms: 0,
@@ -233,6 +258,9 @@ impl SymphoniaDecoder {
         }
         self.decoder.reset();
         self.last_packet_end_ts = seeked.actual_ts;
+        self.remaining_play_frames = self
+            .max_play_frames
+            .map(|max| max.saturating_sub(user_frames));
 
         if seeked.actual_ts <= seeked.required_ts {
             self.pending_seek_target_ts = Some(seeked.required_ts);
@@ -244,7 +272,10 @@ impl SymphoniaDecoder {
             self.sample_rate,
         );
         let effective_ts = seeked.actual_ts.max(seeked.required_ts);
-        let actual_ms = ts_to_ms(effective_ts, self.time_base, self.sample_rate);
+        let skip_ms =
+            ((self.initial_skip_frames as u128 * 1000) / (self.sample_rate.max(1) as u128)) as u64;
+        let actual_ms =
+            ts_to_ms(effective_ts, self.time_base, self.sample_rate).saturating_sub(skip_ms);
         let outcome = SeekOutcome {
             requested_ms,
             actual_ms,

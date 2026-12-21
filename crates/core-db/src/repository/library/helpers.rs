@@ -75,6 +75,10 @@ pub(crate) fn parse_provider_kind(raw: &str) -> ProviderKind {
         "local" => ProviderKind::Local,
         "smb" => ProviderKind::Smb,
         "web_dav" | "webdav" => ProviderKind::WebDav,
+        "opensubsonic" | "open_subsonic" | "open-subsonic" | "subsonic" | "navidrome" => {
+            ProviderKind::OpenSubsonic
+        }
+        "jellyfin" => ProviderKind::Jellyfin,
         "qobuz" => ProviderKind::Qobuz,
         "tidal" => ProviderKind::Tidal,
         "deezer" => ProviderKind::Deezer,

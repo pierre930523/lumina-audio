@@ -1,6 +1,7 @@
 use core_audio::dsp::{
     AutoEqParser, BiquadCoefficients, BiquadFilter, CrossfeedFilter, DspPipeline, FilterType,
-    LookaheadLimiter, ParametricBand, ReplayGain, ReplayGainConfig, ReplayGainMode,
+    LookaheadLimiter, MAX_AUTOEQ_TEXT_BYTES, ParametricBand, ReplayGain, ReplayGainConfig,
+    ReplayGainMode, export_autoeq_txt,
 };
 use core_audio::test_utils::{calculate_dtft_magnitude_db, generate_impulse, generate_sine};
 
@@ -329,4 +330,45 @@ fn test_dsp_pipeline_hard_bypass_zero_modification() {
         original, processed,
         "Bypass mode must NOT modify audio samples in any way"
     );
+}
+
+#[test]
+fn test_autoeq_hardening_tolerant_parse_and_apo_export_roundtrip() {
+    let oversized = "a".repeat(MAX_AUTOEQ_TEXT_BYTES + 1);
+    assert!(AutoEqParser::parse(&oversized).is_err());
+
+    let apo_with_extensions = concat!(
+        "Channel: all\n",
+        "GraphicEQ: 25 0; 40 0\n",
+        "Preamp: -3.5 dB\n",
+        "Filter 1: ON PK Fc 1\u{00A0}000 Hz Gain 2.5 dB BW Oct 1.0\n",
+        "Filter 2: ON LSQ Fc 90 Hz Gain 4.0 dB Q 0.71\n",
+        "Filter 3: ON HSQ Fc 8000 Hz Gain -1.5 dB Q 0.71\n",
+        "Filter 4: ON NO Fc 500 Hz\n",
+    );
+    let report = AutoEqParser::parse_tolerant(apo_with_extensions)
+        .expect("tolerant parse should keep valid filters");
+    assert_eq!(report.profile.preamp_db, -3.5);
+    assert_eq!(report.profile.bands.len(), 3);
+    assert_eq!(report.profile.bands[0].frequency_hz, 1000.0);
+    // 1.0 octave bandwidth -> Q = sqrt(2) / 1 = ~1.4142
+    assert!((report.profile.bands[0].q_factor - std::f64::consts::SQRT_2).abs() < 1e-4);
+    assert_eq!(report.profile.bands[1].filter_type, FilterType::LowShelf);
+    assert_eq!(report.profile.bands[2].filter_type, FilterType::HighShelf);
+    assert_eq!(report.skipped.len(), 3);
+    assert_eq!(report.skipped[0].line_number, 1);
+    assert_eq!(report.skipped[1].line_number, 2);
+    assert_eq!(report.skipped[2].line_number, 7);
+
+    let exported = export_autoeq_txt(report.profile.preamp_db, &report.profile.to_band_configs());
+    let reparsed = AutoEqParser::parse(&exported).expect("exported APO text must reparse");
+    assert!((reparsed.preamp_db - report.profile.preamp_db).abs() < 1e-2);
+    assert_eq!(reparsed.bands.len(), report.profile.bands.len());
+    for (a, b) in report.profile.bands.iter().zip(reparsed.bands.iter()) {
+        assert_eq!(a.filter_type, b.filter_type);
+        assert_eq!(a.enabled, b.enabled);
+        assert!((a.frequency_hz - b.frequency_hz).abs() < 1e-2);
+        assert!((a.gain_db - b.gain_db).abs() < 1e-2);
+        assert!((a.q_factor - b.q_factor).abs() < 1e-3);
+    }
 }

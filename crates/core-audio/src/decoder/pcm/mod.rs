@@ -1,7 +1,9 @@
+pub mod aac;
 pub mod decoder;
 pub mod opus;
 pub mod synth;
 
+pub use aac::{HeAacSymphoniaDecoder, register_aac_codec};
 pub use decoder::SymphoniaDecoder;
 pub use opus::{OpusSymphoniaDecoder, register_opus_codec};
 pub use synth::SynthAudioDecoder;

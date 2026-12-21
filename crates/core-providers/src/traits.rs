@@ -83,6 +83,40 @@ impl ProviderCapabilities {
         }
     }
 
+    pub fn opensubsonic() -> Self {
+        Self {
+            supports_token_login: true,
+            supports_oauth: false,
+            supports_word_lyrics: true,
+            supports_hi_res: true,
+            supports_filesystem_scan: true,
+            supports_catalog_search: true,
+            supports_stream_resolution: true,
+            supports_favorites_sync: false,
+            supports_track_radio: false,
+            supports_personal_feed: false,
+            supports_isrc_lookup: false,
+            streaming: StreamProviderCapabilities::opensubsonic(),
+        }
+    }
+
+    pub fn jellyfin() -> Self {
+        Self {
+            supports_token_login: true,
+            supports_oauth: false,
+            supports_word_lyrics: true,
+            supports_hi_res: true,
+            supports_filesystem_scan: true,
+            supports_catalog_search: true,
+            supports_stream_resolution: true,
+            supports_favorites_sync: false,
+            supports_track_radio: false,
+            supports_personal_feed: false,
+            supports_isrc_lookup: false,
+            streaming: StreamProviderCapabilities::jellyfin(),
+        }
+    }
+
     pub fn qobuz() -> Self {
         Self {
             supports_token_login: true,

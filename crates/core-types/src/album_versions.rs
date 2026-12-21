@@ -108,7 +108,10 @@ pub fn compute_version_quality_score_with_context(
 
     let provider_score = match version.provider {
         ProviderKind::Local => 50.0,
-        ProviderKind::Smb | ProviderKind::WebDav => 40.0,
+        ProviderKind::Smb
+        | ProviderKind::WebDav
+        | ProviderKind::OpenSubsonic
+        | ProviderKind::Jellyfin => 40.0,
         ProviderKind::Qobuz
         | ProviderKind::Tidal
         | ProviderKind::Deezer

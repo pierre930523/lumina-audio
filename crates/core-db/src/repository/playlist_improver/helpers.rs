@@ -169,7 +169,7 @@ pub(crate) fn is_streaming_provider(provider_id: &str) -> bool {
 pub(crate) fn provider_rank(provider_id: &str) -> u8 {
     match provider_id.trim().to_ascii_lowercase().as_str() {
         "local" => 3,
-        "smb" | "web_dav" | "webdav" => 2,
+        "smb" | "web_dav" | "webdav" | "opensubsonic" | "open_subsonic" | "jellyfin" => 2,
         "qobuz" | "tidal" | "deezer" | "apple_music" | "applemusic" => 1,
         _ => 0,
     }

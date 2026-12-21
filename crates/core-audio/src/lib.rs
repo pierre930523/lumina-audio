@@ -17,6 +17,7 @@ pub mod streaming;
 pub mod test_utils;
 pub mod verification;
 pub mod visualizer;
+pub mod wake_lock;
 
 pub use analysis::analyze_local_track;
 pub use backend::{
@@ -49,7 +50,10 @@ pub use decoder::{
     },
 };
 pub use dsp::{
-    autoeq::{AutoEqParser, AutoEqProfile, parse_autoeq_profile_dto, parse_autoeq_txt},
+    autoeq::{
+        AutoEqParseReport, AutoEqParser, AutoEqProfile, AutoEqSkippedLine, MAX_AUTOEQ_TEXT_BYTES,
+        export_autoeq_txt, parse_autoeq_profile_dto, parse_autoeq_txt,
+    },
     biquad::{BiquadCoefficients, BiquadFilter, BiquadState, FilterType},
     bypass::DspPipeline,
     crossfeed::CrossfeedFilter,
@@ -75,6 +79,9 @@ pub use verification::{
 };
 pub use visualizer::{
     VisualizerRingBuffer, VisualizerTap, global_tap, init_global_tap, try_global_tap,
+};
+pub use wake_lock::{
+    PlatformWakeLock, WakeLockBackend, WakeLockContext, WakeLockController, WakeLockMode,
 };
 
 pub use core_types::DeckTrackMetadata;

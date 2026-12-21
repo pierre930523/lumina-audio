@@ -15,6 +15,9 @@ pub enum ProviderKind {
     Local,
     Smb,
     WebDav,
+    #[serde(rename = "opensubsonic")]
+    OpenSubsonic,
+    Jellyfin,
     Qobuz,
     Tidal,
     Deezer,
@@ -25,10 +28,12 @@ pub enum ProviderKind {
 }
 
 impl ProviderKind {
-    pub const ALL: [ProviderKind; 8] = [
+    pub const ALL: [ProviderKind; 10] = [
         ProviderKind::Local,
         ProviderKind::Smb,
         ProviderKind::WebDav,
+        ProviderKind::OpenSubsonic,
+        ProviderKind::Jellyfin,
         ProviderKind::Qobuz,
         ProviderKind::Tidal,
         ProviderKind::Deezer,
@@ -42,6 +47,8 @@ impl ProviderKind {
             Self::Local => "local",
             Self::Smb => "smb",
             Self::WebDav => "web_dav",
+            Self::OpenSubsonic => "opensubsonic",
+            Self::Jellyfin => "jellyfin",
             Self::Qobuz => "qobuz",
             Self::Tidal => "tidal",
             Self::Deezer => "deezer",
@@ -55,6 +62,8 @@ impl ProviderKind {
             Self::Local => "Local Storage",
             Self::Smb => "SMB Network Share",
             Self::WebDav => "WebDAV Server",
+            Self::OpenSubsonic => "OpenSubsonic",
+            Self::Jellyfin => "Jellyfin",
             Self::Qobuz => "Qobuz",
             Self::Tidal => "Tidal",
             Self::Deezer => "Deezer",
@@ -71,13 +80,23 @@ impl ProviderKind {
     }
 
     pub const fn is_local_or_network(&self) -> bool {
-        matches!(self, Self::Local | Self::Smb | Self::WebDav)
+        matches!(
+            self,
+            Self::Local | Self::Smb | Self::WebDav | Self::OpenSubsonic | Self::Jellyfin
+        )
     }
 
     pub const fn requires_auth(&self) -> bool {
         matches!(
             self,
-            Self::Qobuz | Self::Tidal | Self::Deezer | Self::AppleMusic | Self::Smb | Self::WebDav
+            Self::Qobuz
+                | Self::Tidal
+                | Self::Deezer
+                | Self::AppleMusic
+                | Self::Smb
+                | Self::WebDav
+                | Self::OpenSubsonic
+                | Self::Jellyfin
         )
     }
 }
@@ -97,6 +116,10 @@ impl FromStr for ProviderKind {
             "local" => Ok(Self::Local),
             "smb" => Ok(Self::Smb),
             "web_dav" | "webdav" | "web-dav" => Ok(Self::WebDav),
+            "opensubsonic" | "open_subsonic" | "open-subsonic" | "subsonic" | "navidrome" => {
+                Ok(Self::OpenSubsonic)
+            }
+            "jellyfin" => Ok(Self::Jellyfin),
             "qobuz" => Ok(Self::Qobuz),
             "tidal" => Ok(Self::Tidal),
             "deezer" => Ok(Self::Deezer),

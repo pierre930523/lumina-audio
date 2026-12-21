@@ -19,7 +19,10 @@ use crate::qobuz::{
     QobuzProvider, QobuzUserSession,
 };
 use crate::registry::{ProviderRegistry, ProviderSummary};
-use crate::remote::{SmbConfig, SmbProvider, SmbTransport, WebDavConfig, WebDavProvider};
+use crate::remote::{
+    JellyfinProvider, OpenSubsonicProvider, SmbConfig, SmbProvider, SmbTransport, WebDavConfig,
+    WebDavProvider,
+};
 use crate::tidal::{
     TIDAL_CREDENTIAL_SERVICE, TIDAL_KEY_OAUTH, TidalConfig, TidalPkceSession, TidalProvider,
     TidalTokenResponse, is_token_expired,
@@ -35,9 +38,11 @@ pub struct AggregatedSearchResult {
 
 #[derive(Clone)]
 pub struct ProviderManager {
-    registry: ProviderRegistry,
-    credential_store: Arc<dyn CredentialStore>,
+    pub(crate) registry: ProviderRegistry,
+    pub(crate) credential_store: Arc<dyn CredentialStore>,
     pending_tidal: Arc<RwLock<Option<Arc<TidalProvider>>>>,
+    pub(crate) opensubsonic_slot: Arc<RwLock<Option<Arc<OpenSubsonicProvider>>>>,
+    pub(crate) jellyfin_slot: Arc<RwLock<Option<Arc<JellyfinProvider>>>>,
 }
 
 impl ProviderManager {
@@ -46,6 +51,8 @@ impl ProviderManager {
             registry,
             credential_store,
             pending_tidal: Arc::new(RwLock::new(None)),
+            opensubsonic_slot: Arc::new(RwLock::new(None)),
+            jellyfin_slot: Arc::new(RwLock::new(None)),
         }
     }
 
@@ -236,6 +243,38 @@ impl ProviderManager {
                     ));
                     self.registry.register(prov).await;
                 }
+            }
+        }
+
+        if let Ok(Some(os_cfg)) =
+            OpenSubsonicProvider::load_config_from_store(self.credential_store.as_ref()).await
+        {
+            info!("Found saved OpenSubsonic config for {}", os_cfg.base_url);
+            if !self
+                .registry
+                .is_registered(ProviderKind::OpenSubsonic)
+                .await
+            {
+                let prov = Arc::new(OpenSubsonicProvider::new(
+                    os_cfg,
+                    Some(self.credential_store.clone()),
+                ));
+                *self.opensubsonic_slot.write().await = Some(prov.clone());
+                self.registry.register(prov).await;
+            }
+        }
+
+        if let Ok(Some(jf_cfg)) =
+            JellyfinProvider::load_config_from_store(self.credential_store.as_ref()).await
+        {
+            info!("Found saved Jellyfin config for {}", jf_cfg.base_url);
+            if !self.registry.is_registered(ProviderKind::Jellyfin).await {
+                let prov = Arc::new(JellyfinProvider::new(
+                    jf_cfg,
+                    Some(self.credential_store.clone()),
+                ));
+                *self.jellyfin_slot.write().await = Some(prov.clone());
+                self.registry.register(prov).await;
             }
         }
     }

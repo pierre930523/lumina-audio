@@ -14,7 +14,7 @@ use super::settings::get_backup_settings;
 use crate::error::{DbError, Result};
 use crate::write_coordinator::DbWriteCoordinator;
 
-pub const CURRENT_SCHEMA_VERSION: i64 = 13;
+pub const CURRENT_SCHEMA_VERSION: i64 = 14;
 
 const CORE_TABLES: &[&str] = &[
     "canonical_albums",

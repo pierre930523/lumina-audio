@@ -17,6 +17,7 @@ opus2 = { workspace = true }
 quick-xml = { workspace = true }
 reqwest = { workspace = true }
 rustfft = "6.4"
+rusty_aac = { workspace = true }
 serde = { workspace = true }
 sha2 = "0.10"
 thiserror = { workspace = true }

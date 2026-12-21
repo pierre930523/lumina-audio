@@ -7,7 +7,10 @@ pub mod limiter;
 pub mod peq;
 pub mod resampler;
 
-pub use autoeq::{AutoEqParser, AutoEqProfile, parse_autoeq_profile_dto, parse_autoeq_txt};
+pub use autoeq::{
+    AutoEqParseReport, AutoEqParser, AutoEqProfile, AutoEqSkippedLine, MAX_AUTOEQ_TEXT_BYTES,
+    export_autoeq_txt, parse_autoeq_profile_dto, parse_autoeq_txt,
+};
 pub use biquad::{BiquadCoefficients, BiquadFilter, BiquadState, FilterType};
 pub use bypass::DspPipeline;
 pub use crossfeed::CrossfeedFilter;

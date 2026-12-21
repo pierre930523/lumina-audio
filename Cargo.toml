@@ -23,18 +23,24 @@ cbc = "0.2"
 chardetng = "0.1"
 chrono = { version = "0.4", features = ["serde"] }
 cipher = "0.5"
+discord-rich-presence = "1.1.0"
 encoding_rs = "0.8"
+fast_image_resize = { version = "6.2", default-features = false, features = ["image"] }
 futures-util = "0.3"
 image = { version = "0.25", default-features = false, features = ["jpeg", "png", "webp", "bmp", "gif"] }
+interprocess = { version = "2.4.11", features = ["tokio"] }
 md-5 = "0.10"
 notify = "8"
+opensubsonic = { version = "0.7.1", default-features = false, features = ["rustls"] }
 opus2 = { version = "0.4", features = ["bundled", "static"] }
 quick-xml = { version = "0.37", features = ["serialize"] }
 rand = "0.8"
 reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "http2", "stream", "json"] }
+rusty_aac = { version = "=2.3.0", default-features = false }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 sha2 = "0.10"
+souvlaki = { version = "0.8.3", default-features = false, features = ["use_zbus"] }
 tempfile = "3"
 thiserror = "2"
 tokio = { version = "1", features = ["full"] }
@@ -44,3 +50,46 @@ unicode-normalization = "0.1"
 url = "2.5"
 uuid = { version = "1", features = ["v4", "serde"] }
 windows = "0.62.2"
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+strip = "debuginfo"
+
+[profile.dev]
+debug = "line-tables-only"
+
+# Keep real-time audio decode/DSP/FFT paths optimized in debug builds so Hi-Res/HE-AAC
+# playback does not underrun during development.
+[profile.dev.package.core-audio]
+opt-level = 3
+
+[profile.dev.package.cpal]
+opt-level = 3
+
+[profile.dev.package.opus2]
+opt-level = 3
+
+[profile.dev.package.rustfft]
+opt-level = 3
+
+[profile.dev.package.rusty_aac]
+opt-level = 3
+
+[profile.dev.package.symphonia-bundle-flac]
+opt-level = 3
+
+[profile.dev.package.symphonia-bundle-mp3]
+opt-level = 3
+
+[profile.dev.package.symphonia-codec-aac]
+opt-level = 3
+
+[profile.dev.package.symphonia-codec-alac]
+opt-level = 3
+
+[profile.dev.package.symphonia-codec-pcm]
+opt-level = 3
+
+[profile.dev.package.symphonia-codec-vorbis]
+opt-level = 3

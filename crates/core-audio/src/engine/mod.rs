@@ -71,16 +71,27 @@ impl AudioPlayer {
     /// Creates an audio player bound to the host's real audio output device (`cpal`),
     /// falling back gracefully to a paced virtual output consumer if no device is available.
     pub fn new() -> Self {
-        Self::create(false)
+        Self::try_new().unwrap_or_else(|e| panic!("failed to initialize AudioPlayer: {e}"))
     }
 
     /// Creates a deterministic headless player that runs the full decode, DSP, and SPSC
     /// ring-buffer pipeline into a paced virtual DAC consumer without touching physical speakers.
     pub fn new_headless() -> Self {
-        Self::create(true)
+        Self::try_new_headless()
+            .unwrap_or_else(|e| panic!("failed to initialize headless AudioPlayer: {e}"))
     }
 
-    fn create(headless: bool) -> Self {
+    /// Fallible variant of [`AudioPlayer::new`].
+    pub fn try_new() -> Result<Self, crate::error::CoreAudioError> {
+        Self::try_create(false)
+    }
+
+    /// Fallible variant of [`AudioPlayer::new_headless`].
+    pub fn try_new_headless() -> Result<Self, crate::error::CoreAudioError> {
+        Self::try_create(true)
+    }
+
+    fn try_create(headless: bool) -> Result<Self, crate::error::CoreAudioError> {
         let _ = crate::visualizer::init_global_tap();
         let inner = Arc::new(PlayerInner::new(headless));
         let (cmd_tx, cmd_rx) = mpsc::channel();
@@ -92,21 +103,34 @@ impl AudioPlayer {
         let relay_tx = cmd_tx.clone();
         let relay_jh = thread::Builder::new()
             .name("lumina-deck-relay".to_string())
-            .spawn(move || relay_loop(relay_weak, relay_tx))
-            .expect("spawn audio deck relay thread");
+            .spawn(move || relay_loop(relay_weak, relay_tx))?;
         let _ = inner.dual_deck.relay_thread.set(relay_jh.thread().clone());
 
-        thread::Builder::new()
+        if let Err(err) = thread::Builder::new()
             .name("lumina-audio-coordinator".to_string())
             .spawn(move || coordinator_loop(coord_inner, cmd_rx, coord_tx))
-            .expect("spawn audio coordinator thread");
+        {
+            inner.dual_deck.stop_relay();
+            return Err(crate::error::CoreAudioError::Io(err));
+        }
 
-        Self { inner, cmd_tx }
+        Ok(Self { inner, cmd_tx })
     }
 
     pub fn shutdown(&self) {
         self.stop();
         self.inner.dual_deck.stop_relay();
         let _ = self.cmd_tx.send(PlayerCommand::Shutdown);
+    }
+}
+
+#[cfg(test)]
+mod init_tests {
+    use super::AudioPlayer;
+
+    #[test]
+    fn try_new_headless_initializes_and_shuts_down() {
+        let player = AudioPlayer::try_new_headless().expect("try_new_headless");
+        player.shutdown();
     }
 }

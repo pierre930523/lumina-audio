@@ -543,6 +543,16 @@ fn build_m4a_alac_indexed(
     frame_length: usize,
     num_packets: usize,
 ) -> Vec<u8> {
+    build_m4a_alac_indexed_with_elst(sample_rate, bit_depth, frame_length, num_packets, None)
+}
+
+fn build_m4a_alac_indexed_with_elst(
+    sample_rate: u32,
+    bit_depth: u8,
+    frame_length: usize,
+    num_packets: usize,
+    elst_edit: Option<(u32, i32)>,
+) -> Vec<u8> {
     let total_frames = (frame_length * num_packets) as u32;
     let channels = 2u8;
 
@@ -724,6 +734,16 @@ fn build_m4a_alac_indexed(
 
         let mut trak_payload = Vec::new();
         trak_payload.extend_from_slice(&tkhd);
+        if let Some((seg_dur, media_time)) = elst_edit {
+            let mut elst_payload = Vec::new();
+            elst_payload.extend_from_slice(&1u32.to_be_bytes());
+            elst_payload.extend_from_slice(&seg_dur.to_be_bytes());
+            elst_payload.extend_from_slice(&media_time.to_be_bytes());
+            elst_payload.extend_from_slice(&0x0001_0000i32.to_be_bytes());
+            let elst = mp4_full_box(b"elst", 0, 0, &elst_payload);
+            let edts = mp4_box(b"edts", &elst);
+            trak_payload.extend_from_slice(&edts);
+        }
         trak_payload.extend_from_slice(&mdia);
         let trak = mp4_box(b"trak", &trak_payload);
 
@@ -1169,4 +1189,52 @@ fn test_m4a_alac_16bit_and_24bit_seek_matrix() {
             is_24bit,
         );
     }
+}
+
+#[test]
+fn test_m4a_elst_priming_and_segment_trim() {
+    let sr = 48_000u32;
+    let frame_length = 256usize;
+    let num_packets = 16usize; // 4096 raw frames
+    let priming_frames = 300i32; // crosses first packet boundary (256 + 44)
+    let play_frames = 2048u32;
+
+    let bytes = build_m4a_alac_indexed_with_elst(
+        sr,
+        16,
+        frame_length,
+        num_packets,
+        Some((play_frames, priming_frames)),
+    );
+    let mut dec = SymphoniaDecoder::from_bytes(bytes, Some("m4a"))
+        .expect("M4A with elst failed to initialize");
+    assert_eq!(dec.total_frames(), Some(u64::from(play_frames)));
+
+    let (decoded_total, first_pair) = decode_remaining_frames_and_first_pair(&mut dec);
+    assert_eq!(decoded_total, play_frames as usize);
+    let expected_first = indexed_i16_pair(priming_frames as usize);
+    assert_eq!(
+        first_pair,
+        Some((expected_first.0 as i32, expected_first.1 as i32))
+    );
+
+    // Seek back to user start (0 ms) must land back on priming frame 300 with 2048 playable frames
+    let outcome0 = dec.seek_with_outcome(Duration::ZERO).unwrap();
+    assert_eq!(outcome0.actual_ms, 0);
+    let (after_seek0_total, after_seek0_first) = decode_remaining_frames_and_first_pair(&mut dec);
+    assert_eq!(after_seek0_total, play_frames as usize);
+    assert_eq!(
+        after_seek0_first,
+        Some((expected_first.0 as i32, expected_first.1 as i32))
+    );
+
+    // Mid-track seek to 10 ms (480 user frames -> raw frame 300 + 480 = 780)
+    dec.seek(Duration::from_millis(10)).unwrap();
+    let (mid_total, mid_first) = decode_remaining_frames_and_first_pair(&mut dec);
+    let expected_mid = indexed_i16_pair(priming_frames as usize + 480);
+    assert_eq!(mid_total, (play_frames as usize) - 480);
+    assert_eq!(
+        mid_first,
+        Some((expected_mid.0 as i32, expected_mid.1 as i32))
+    );
 }

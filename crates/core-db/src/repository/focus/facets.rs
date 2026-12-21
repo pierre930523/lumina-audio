@@ -337,6 +337,10 @@ fn format_provider_label(raw: &str) -> String {
         "local" => "Local".into(),
         "smb" => "SMB".into(),
         "web_dav" | "webdav" => "WebDAV".into(),
+        "opensubsonic" | "open_subsonic" | "open-subsonic" | "subsonic" | "navidrome" => {
+            "OpenSubsonic".into()
+        }
+        "jellyfin" => "Jellyfin".into(),
         "qobuz" => "Qobuz".into(),
         "tidal" => "Tidal".into(),
         "deezer" => "Deezer".into(),

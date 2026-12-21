@@ -87,6 +87,8 @@ pub(crate) struct DualDeckWireFeeder {
     pub(super) crossfade_frames: usize,
     pub(super) crossfade_target_deck: usize,
     pub(super) crossfade_resume_frame: u64,
+    pub(super) crossfade_scratch_a: Box<[u8; 8192]>,
+    pub(super) crossfade_scratch_b: Box<[u8; 8192]>,
     pub(super) drain_notified: bool,
 }
 
@@ -141,6 +143,8 @@ impl DualDeckWireFeeder {
             crossfade_frames,
             crossfade_target_deck: 1 - (active_deck & 1),
             crossfade_resume_frame: 0,
+            crossfade_scratch_a: Box::new([0u8; 8192]),
+            crossfade_scratch_b: Box::new([0u8; 8192]),
             drain_notified: false,
         };
         let _ = feeder.poll_inbox();

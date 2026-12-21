@@ -132,6 +132,43 @@ fn trim_chunk_front(chunk: &mut AudioChunk, trim_frames: usize) {
     }
 }
 
+fn trim_chunk_tail(chunk: &mut AudioChunk, keep_frames: usize) {
+    let ch = chunk.channels().max(1) as usize;
+    let keep_samples = keep_frames.saturating_mul(ch);
+    match chunk {
+        AudioChunk::PcmI16 { samples, .. } => samples.truncate(keep_samples),
+        AudioChunk::PcmI24In32 { samples, .. } | AudioChunk::PcmI32 { samples, .. } => {
+            samples.truncate(keep_samples);
+        }
+        AudioChunk::PcmF32 { samples, .. } => samples.truncate(keep_samples),
+        AudioChunk::PcmF64 { samples, .. } => samples.truncate(keep_samples),
+        AudioChunk::DsdBitstream { .. } => {}
+    }
+}
+
+impl SymphoniaDecoder {
+    fn apply_tail_trim(&mut self, mut chunk: AudioChunk) -> Option<AudioChunk> {
+        let Some(rem) = self.remaining_play_frames else {
+            return Some(chunk);
+        };
+        if rem == 0 {
+            self.at_eof = true;
+            return None;
+        }
+        let frames = chunk.frames() as u64;
+        if frames >= rem {
+            if frames > rem {
+                trim_chunk_tail(&mut chunk, rem as usize);
+            }
+            self.remaining_play_frames = Some(0);
+            self.at_eof = true;
+        } else {
+            self.remaining_play_frames = Some(rem - frames);
+        }
+        if chunk.is_empty() { None } else { Some(chunk) }
+    }
+}
+
 impl AudioDecoder for SymphoniaDecoder {
     fn format(&self) -> &AudioFormat {
         &self.format
@@ -235,7 +272,7 @@ impl AudioDecoder for SymphoniaDecoder {
                 if chunk.is_empty() {
                     continue;
                 }
-                return Ok(Some(chunk));
+                return Ok(self.apply_tail_trim(chunk));
             }
 
             if let Some(target_ts) = self.pending_seek_target_ts {
@@ -260,16 +297,16 @@ impl AudioDecoder for SymphoniaDecoder {
                     if chunk.is_empty() {
                         continue;
                     }
-                    return Ok(Some(chunk));
+                    return Ok(self.apply_tail_trim(chunk));
                 }
 
                 self.pending_seek_target_ts = None;
                 let chunk = extract_interleaved_chunk(decoded, self.valid_bits);
-                return Ok(Some(chunk));
+                return Ok(self.apply_tail_trim(chunk));
             }
 
             let chunk = extract_interleaved_chunk(decoded, self.valid_bits);
-            return Ok(Some(chunk));
+            return Ok(self.apply_tail_trim(chunk));
         }
     }
 

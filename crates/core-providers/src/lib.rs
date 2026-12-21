@@ -1,5 +1,6 @@
 #![allow(clippy::collapsible_if, clippy::chunks_exact_to_as_chunks)]
 
+pub mod cover_art;
 pub mod deezer;
 pub mod enrichment;
 pub mod error;
@@ -7,6 +8,7 @@ pub mod http;
 pub mod library;
 pub mod local;
 pub mod manager;
+pub mod manager_remote;
 pub mod media_provider;
 pub mod prefetcher;
 pub mod process_guard;
@@ -15,10 +17,18 @@ pub mod qobuz;
 pub mod registry;
 pub mod remote;
 pub mod resilience;
+pub mod scrobble;
 pub mod stream_cache;
 pub mod tidal;
 pub mod traits;
 
+pub use cover_art::{
+    DEFAULT_COVER_ART_ARCHIVE_BASE_URL, DEFAULT_COVER_ART_CACHE_CAPACITY,
+    DEFAULT_COVER_ART_TIMEOUT, DEFAULT_COVER_ART_USER_AGENT, DEFAULT_DEEZER_SEARCH_BASE_URL,
+    DEFAULT_ITUNES_SEARCH_BASE_URL, DEFAULT_MUSICBRAINZ_COVER_BASE_URL, MIN_MUSICBRAINZ_SCORE,
+    PublicCoverArtConfig, PublicCoverArtLookup, PublicCoverArtResult, PublicCoverArtSource,
+    normalize_cover_cache_key, upgrade_itunes_artwork_url,
+};
 // Common error, HTTP transport, resilience, and trait contracts
 pub use error::ProviderError;
 pub use http::{
@@ -38,15 +48,22 @@ pub use process_guard::{
 pub use providers::{
     AppleMusicConfig, AppleMusicCredentialRefresher, AppleMusicCredentials, AppleMusicProvider,
     DEFAULT_APPLE_MUSIC_BASE_URL, DEFAULT_APPLE_MUSIC_STOREFRONT, DEFAULT_INNERTUBE_BASE_URL,
-    DeezerMediaProvider, GuardedProcessRunner, InnerTubeClient, QobuzMediaProvider,
-    ResolvedJsRuntime, ResolvedYtDlpRuntime, TidalMediaProvider, YtDlpCommandRunner,
-    YtMusicAuthUpdate, YtMusicConfig, YtMusicCookieAuth, YtMusicCredentialRefresher,
-    YtMusicProvider, compute_sapisid_hash, extract_sapisid_from_cookie_header, load_cookie_auth,
-    parse_netscape_cookies_content, resolve_js_runtime, resolve_yt_dlp_runtime,
+    DEFAULT_SPONSORBLOCK_BASE_URL, DEFAULT_SPONSORBLOCK_TIMEOUT, DeezerMediaProvider,
+    GuardedProcessRunner, InnerTubeClient, QobuzMediaProvider, RawSponsorSegment,
+    ResolvedJsRuntime, ResolvedYtDlpRuntime, SkipSegment, SponsorBlockCategory, SponsorBlockClient,
+    TidalMediaProvider, YtDlpCommandRunner, YtMusicAuthUpdate, YtMusicConfig, YtMusicCookieAuth,
+    YtMusicCredentialRefresher, YtMusicProvider, compute_sapisid_hash,
+    extract_sapisid_from_cookie_header, load_cookie_auth, parse_netscape_cookies_content,
+    resolve_js_runtime, resolve_yt_dlp_runtime, sha256_prefix_4,
 };
 pub use resilience::{
     RetryPolicy, SingleFlightRefreshGate, execute_with_retry, parse_retry_after,
     send_http_with_retry,
+};
+pub use scrobble::{
+    AudioScrobblerClient, ListenBrainzClient, MalojaClient, SCROBBLE_CREDENTIAL_SERVICE,
+    ScrobbleCredentialVault, ScrobbleCredentials, ScrobbleManager, compute_backoff_secs,
+    is_track_eligible, required_play_secs, should_scrobble, sign_params,
 };
 pub use stream_cache::{
     CachedStreamEntry, ClockFn, CoreDbStreamCacheStore, StreamCacheConfig, StreamCacheStore,
@@ -92,11 +109,16 @@ pub use enrichment::{
     clean_discogs_artist_name, extract_discogs_credits, extract_mb_credits,
 };
 
-// Remote SMB & WebDAV
+// Remote SMB, WebDAV, OpenSubsonic & Jellyfin
 pub use remote::{
-    FilesystemSmbTransport, MockSmbTransport, RemoteShareUri, SMB_CREDENTIAL_SERVICE, SmbConfig,
-    SmbEntry, SmbProvider, SmbTransport, UncSmbTransport, WEBDAV_CREDENTIAL_SERVICE, WebDavConfig,
-    WebDavProvider, make_basic_auth, parse_remote_share_uri, percent_decode,
+    FilesystemSmbTransport, JELLYFIN_CREDENTIAL_KEY, JELLYFIN_CREDENTIAL_SERVICE, JellyfinConfig,
+    JellyfinProvider, MockSmbTransport, OPENSUBSONIC_CREDENTIAL_KEY,
+    OPENSUBSONIC_CREDENTIAL_SERVICE, OpenSubsonicConfig, OpenSubsonicProvider, RemoteArtistSummary,
+    RemotePlaylistSummary, RemoteSearchResults, RemoteServerTestResult, RemoteShareUri,
+    SMB_CREDENTIAL_SERVICE, SmbConfig, SmbEntry, SmbProvider, SmbTransport, UncSmbTransport,
+    WEBDAV_CREDENTIAL_SERVICE, WebDavConfig, WebDavProvider, format_lrc_timestamp_ms,
+    infer_audio_format_and_hint, make_basic_auth, normalize_server_base_url,
+    parse_remote_share_uri, percent_decode,
 };
 
 // Qobuz streaming provider

@@ -11,8 +11,10 @@ chrono = { workspace = true }
 core-db = { path = "../core-db" }
 core-types = { path = "../core-types" }
 encoding_rs = { workspace = true }
+fast_image_resize = { workspace = true }
 image = { workspace = true }
 notify = { workspace = true }
+opensubsonic = { workspace = true }
 quick-xml = { workspace = true }
 rand = { workspace = true }
 reqwest = { workspace = true }
