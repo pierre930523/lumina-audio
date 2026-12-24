@@ -1,46 +1,7 @@
 import '../../models/recommendation_models.dart';
 import 'track_matcher.dart';
 
-/// Computes the 3-layer deduplication fingerprint tokens for a [TrackMetadata]:
-/// 1. `(providerId, trackId)`
-/// 2. normalized `isrc`
-/// 3. `normalizedTitle::normalizedPrimaryArtist`
-Set<String> _fingerprintsForTrack(TrackMetadata track) {
-  final keys = <String>{};
-
-  final pid = track.providerId.trim().toLowerCase();
-  final tid = track.trackId.trim();
-  if (pid.isNotEmpty && tid.isNotEmpty) {
-    keys.add('id:$pid::$tid');
-  }
-
-  final isrc = TrackMatcher.normalizeIsrc(track.isrc);
-  if (isrc != null) {
-    keys.add('isrc:$isrc');
-  }
-
-  final normTitle = TrackMatcher.normalizeTitleForMatching(track.title);
-  final rawPrimary = track.primaryArtist.trim().isNotEmpty
-      ? track.primaryArtist
-      : TrackMatcher.extractPrimaryArtist(track.artist);
-  final normArtist = TrackMatcher.normalizeArtistForMatching(
-    TrackMatcher.extractPrimaryArtist(rawPrimary),
-  );
-  if (normTitle.isNotEmpty && normArtist.isNotEmpty) {
-    keys.add('ta:$normTitle::$normArtist');
-  }
-
-  return keys;
-}
-
-String _normalizedPrimaryArtistOf(TrackMetadata track) {
-  final rawPrimary = track.primaryArtist.trim().isNotEmpty
-      ? track.primaryArtist
-      : TrackMatcher.extractPrimaryArtist(track.artist);
-  return TrackMatcher.normalizeArtistForMatching(
-    TrackMatcher.extractPrimaryArtist(rawPrimary),
-  );
-}
+part 'autoplay/autoplay_filter_matching.dart';
 
 /// Bounded sliding window of recently played tracks with 3-layer fingerprint
 /// lookup (`(providerId, trackId)`, normalized ISRC, and normalized title +
@@ -357,11 +318,17 @@ class AutoplayFilter {
 
     final seenKeys = recentHistory.snapshotFingerprints()
       ..addAll(_fingerprintsForTrack(seed));
+    final fuzzyReferences = <TrackMetadata>[
+      ...recentHistory.entries,
+      seed,
+      ...activeQueueTail,
+    ];
     for (final queued in activeQueueTail) {
       seenKeys.addAll(_fingerprintsForTrack(queued));
     }
 
     final rollingArtists = <String>[];
+    final rollingAlbums = <String>[];
     final tailStart = activeQueueTail.length > 2
         ? activeQueueTail.length - 2
         : 0;
@@ -370,6 +337,7 @@ class AutoplayFilter {
       if (artistKey.isNotEmpty) {
         rollingArtists.add(artistKey);
       }
+      rollingAlbums.add(_normalizedAlbumKeyOf(activeQueueTail[i]));
     }
 
     final eligible = <TrackMetadata>[];
@@ -382,7 +350,11 @@ class AutoplayFilter {
       if (candidateKeys.any(seenKeys.contains)) {
         continue;
       }
+      if (fuzzyReferences.any((ref) => _isLikelySameTrackFuzzy(candidate, ref))) {
+        continue;
+      }
       seenKeys.addAll(candidateKeys);
+      fuzzyReferences.add(candidate);
 
       if (isDisallowedVariant(candidate.title, seedTitle: seed.title)) {
         continue;
@@ -403,9 +375,24 @@ class AutoplayFilter {
       var pickedIndex = -1;
       for (var i = 0; i < remaining.length; i++) {
         final artistKey = _normalizedPrimaryArtistOf(remaining[i]);
-        if (artistKey.isEmpty || !rollingArtists.contains(artistKey)) {
+        final albumKey = _normalizedAlbumKeyOf(remaining[i]);
+        final artistOk =
+            artistKey.isEmpty || !rollingArtists.contains(artistKey);
+        final albumOk = albumKey.isEmpty || !rollingAlbums.contains(albumKey);
+        if (artistOk && albumOk) {
           pickedIndex = i;
           break;
+        }
+      }
+      // Graceful degradation: when every remaining candidate shares a cooled
+      // album, fall back to artist-cooldown-only so the queue never stalls.
+      if (pickedIndex < 0) {
+        for (var i = 0; i < remaining.length; i++) {
+          final artistKey = _normalizedPrimaryArtistOf(remaining[i]);
+          if (artistKey.isEmpty || !rollingArtists.contains(artistKey)) {
+            pickedIndex = i;
+            break;
+          }
         }
       }
       if (pickedIndex < 0) {
@@ -421,6 +408,10 @@ class AutoplayFilter {
         if (rollingArtists.length > 2) {
           rollingArtists.removeAt(0);
         }
+      }
+      rollingAlbums.add(_normalizedAlbumKeyOf(chosen));
+      if (rollingAlbums.length > 2) {
+        rollingAlbums.removeAt(0);
       }
     }
 

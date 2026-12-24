@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 
+import '../platform/platform_env.dart';
 import 'ffmpeg_audio_proxy.dart' show YtDlpProcessStarter;
 import 'sidecar_lifecycle_binder.dart';
 import 'streaming_logger.dart';
@@ -145,20 +146,24 @@ class PotSidecarManager {
         ? const <String>['bgutil-pot.exe', 'bgutil-pot-server.exe']
         : const <String>['bgutil-pot', 'bgutil-pot-server'];
 
+    final sep = Platform.pathSeparator;
     final dirs = <String>[];
-    final localAppData = Platform.environment['LOCALAPPDATA']?.trim();
-    if (localAppData != null && localAppData.isNotEmpty) {
-      dirs.add(
-        '$localAppData${Platform.pathSeparator}LuminaAudio${Platform.pathSeparator}bin',
-      );
+    final appData = PlatformEnv.appDataDir();
+    if (appData != null && appData.isNotEmpty) {
+      dirs.add('$appData${sep}bin');
     }
     final exeDir = File(Platform.resolvedExecutable).parent;
-    dirs.add('${exeDir.path}${Platform.pathSeparator}bin');
+    dirs.add('${exeDir.path}${sep}bin');
+    if (Platform.isMacOS) {
+      dirs.add('${exeDir.parent.path}${sep}Resources${sep}bin');
+    }
     var ancestor = exeDir;
-    for (var i = 0; i < 6; i++) {
-      dirs.add(
-        '${ancestor.path}${Platform.pathSeparator}windows${Platform.pathSeparator}vendor${Platform.pathSeparator}bin',
-      );
+    final maxDepth = Platform.isMacOS ? 12 : 6;
+    for (var i = 0; i < maxDepth; i++) {
+      if (Platform.isMacOS) {
+        dirs.add('${ancestor.path}${sep}macos${sep}vendor${sep}bin');
+      }
+      dirs.add('${ancestor.path}${sep}windows${sep}vendor${sep}bin');
       final parent = ancestor.parent;
       if (parent.path == ancestor.path) break;
       ancestor = parent;

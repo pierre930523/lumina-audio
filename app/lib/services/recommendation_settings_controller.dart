@@ -4,6 +4,7 @@ import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 
+import 'platform/platform_env.dart';
 import 'streaming/secure_credential_store.dart';
 
 /// Persists cross-platform Autoplay & Recommendations user preferences.
@@ -29,6 +30,7 @@ class RecommendationSettingsController extends ChangeNotifier {
   String _lastFmApiKey = '';
   bool _filterAiMusicEnabled = false;
   bool _showAiMusicBadge = true;
+  bool _preferAudioOnlyYtm = true;
 
   Future<void> _saveQueue = Future<void>.value();
 
@@ -45,21 +47,16 @@ class RecommendationSettingsController extends ChangeNotifier {
   String get lastFmApiKey => _lastFmApiKey;
   bool get filterAiMusicEnabled => _filterAiMusicEnabled;
   bool get showAiMusicBadge => _showAiMusicBadge;
+  bool get preferAudioOnlyYtm => _preferAudioOnlyYtm;
 
   File? _resolvePrefsFile() {
     if (prefsFileOverride != null) return prefsFileOverride;
     if (Platform.environment.containsKey('FLUTTER_TEST')) return null;
 
-    final localAppData = Platform.environment['LOCALAPPDATA'];
-    if (localAppData != null && localAppData.trim().isNotEmpty) {
-      final sep = Platform.pathSeparator;
-      return File(
-        '${localAppData.trim()}${sep}LuminaAudio${sep}recommendation_prefs.json',
-      );
-    }
-    return File(
-      '${Directory.systemTemp.path}${Platform.pathSeparator}lumina_recommendation_prefs.json',
-    );
+    return PlatformEnv.appDataFile('recommendation_prefs.json') ??
+        File(
+          '${Directory.systemTemp.path}${Platform.pathSeparator}lumina_recommendation_prefs.json',
+        );
   }
 
   static List<String> _sanitizePriority(Iterable<String> raw) {
@@ -111,6 +108,9 @@ class RecommendationSettingsController extends ChangeNotifier {
               if (map.containsKey('show_ai_music_badge')) {
                 _showAiMusicBadge = map['show_ai_music_badge'] != false;
               }
+              if (map.containsKey('prefer_audio_only_ytm')) {
+                _preferAudioOnlyYtm = map['prefer_audio_only_ytm'] != false;
+              }
               changed = true;
             }
           }
@@ -145,6 +145,7 @@ class RecommendationSettingsController extends ChangeNotifier {
       'listen_brainz_enabled': _listenBrainzEnabled,
       'filter_ai_music_enabled': _filterAiMusicEnabled,
       'show_ai_music_badge': _showAiMusicBadge,
+      'prefer_audio_only_ytm': _preferAudioOnlyYtm,
     };
 
     _saveQueue = _saveQueue.then((_) async {
@@ -243,6 +244,13 @@ class RecommendationSettingsController extends ChangeNotifier {
   Future<void> setShowAiMusicBadge(bool value) {
     if (_showAiMusicBadge == value) return _saveQueue;
     _showAiMusicBadge = value;
+    notifyListeners();
+    return _enqueueSave();
+  }
+
+  Future<void> setPreferAudioOnlyYtm(bool value) {
+    if (_preferAudioOnlyYtm == value) return _saveQueue;
+    _preferAudioOnlyYtm = value;
     notifyListeners();
     return _enqueueSave();
   }

@@ -478,6 +478,60 @@ void main() {
     );
   });
 
+  group('RecommendationSettingsController prefer_audio_only_ytm persistence', () {
+    test(
+      'defaults to true, persists toggle changes across load(), and defaults to true when key is missing',
+      () async {
+        final tempDir = Directory.systemTemp.createTempSync('lumina_rec_p2_');
+        addTearDown(() {
+          if (tempDir.existsSync()) {
+            tempDir.deleteSync(recursive: true);
+          }
+        });
+        final prefsFile = File('${tempDir.path}/rec_prefs.json');
+
+        final initial = RecommendationSettingsController(
+          prefsFileOverride: prefsFile,
+        );
+        addTearDown(initial.dispose);
+        expect(initial.preferAudioOnlyYtm, isTrue);
+
+        // Toggle OFF and persist.
+        await initial.setPreferAudioOnlyYtm(false);
+        expect(initial.preferAudioOnlyYtm, isFalse);
+        final rawJson = await prefsFile.readAsString();
+        expect(rawJson, contains('"prefer_audio_only_ytm": false'));
+
+        // Reload in a fresh controller instance -> restores false.
+        final reloadedOff = RecommendationSettingsController(
+          prefsFileOverride: prefsFile,
+        );
+        addTearDown(reloadedOff.dispose);
+        await reloadedOff.load();
+        expect(reloadedOff.preferAudioOnlyYtm, isFalse);
+
+        // Toggle back ON and reload -> restores true.
+        await reloadedOff.setPreferAudioOnlyYtm(true);
+        final reloadedOn = RecommendationSettingsController(
+          prefsFileOverride: prefsFile,
+        );
+        addTearDown(reloadedOn.dispose);
+        await reloadedOn.load();
+        expect(reloadedOn.preferAudioOnlyYtm, isTrue);
+
+        // Missing key in JSON keeps default true.
+        await prefsFile.writeAsString('{"autoplay_enabled": false}');
+        final missingKey = RecommendationSettingsController(
+          prefsFileOverride: prefsFile,
+        );
+        addTearDown(missingKey.dispose);
+        await missingKey.load();
+        expect(missingKey.autoplayEnabled, isFalse);
+        expect(missingKey.preferAudioOnlyYtm, isTrue);
+      },
+    );
+  });
+
   group('GeneralSettingsPanel Autoplay & Recommendation settings', () {
     testWidgets(
       'toggles switches, reorders and resets platform priority, and saves Last.fm API key',
@@ -530,6 +584,28 @@ void main() {
         await tester.tap(autoplaySwitch);
         await tester.pumpAndSettle();
         expect(recSettings.autoplayEnabled, isFalse);
+
+        // 1b. Toggle YouTube Music prefer audio-only (defaults ON -> OFF -> ON)
+        final ytmAudioOnlySwitch = find.byKey(
+          const Key('switch_ytm_prefer_audio_only'),
+        );
+        await tester.ensureVisible(ytmAudioOnlySwitch);
+        expect(ytmAudioOnlySwitch, findsOneWidget);
+        expect(
+          tester.widget<Switch>(
+            find.descendant(
+              of: ytmAudioOnlySwitch,
+              matching: find.byType(Switch),
+            ),
+          ).value,
+          isTrue,
+        );
+        await tester.tap(ytmAudioOnlySwitch);
+        await tester.pumpAndSettle();
+        expect(recSettings.preferAudioOnlyYtm, isFalse);
+        await tester.tap(ytmAudioOnlySwitch);
+        await tester.pumpAndSettle();
+        expect(recSettings.preferAudioOnlyYtm, isTrue);
 
         // 2. Toggle cross-platform routing
         final routingSwitch = find.byKey(

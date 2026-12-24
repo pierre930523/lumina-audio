@@ -1,6 +1,7 @@
 pub mod innertube;
 pub mod innertube_auth;
 mod innertube_models;
+mod innertube_panel;
 mod innertube_parsers;
 mod innertube_recs;
 mod innertube_search;

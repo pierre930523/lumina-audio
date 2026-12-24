@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 
 import '../models/sponsorblock_models.dart';
+import 'platform/platform_env.dart';
 
 /// Persists YouTube Music SponsorBlock auto-skip preferences.
 class SponsorBlockSettingsController extends ChangeNotifier {
@@ -30,15 +31,10 @@ class SponsorBlockSettingsController extends ChangeNotifier {
   File? _prefsFile() {
     if (prefsFileOverride != null) return prefsFileOverride;
     if (Platform.environment.containsKey('FLUTTER_TEST')) return null;
-    final localAppData = Platform.environment['LOCALAPPDATA'];
-    if (localAppData != null && localAppData.trim().isNotEmpty) {
-      return File(
-        '${localAppData.trim()}${Platform.pathSeparator}LuminaAudio${Platform.pathSeparator}sponsorblock_prefs.json',
-      );
-    }
-    return File(
-      '${Directory.systemTemp.path}${Platform.pathSeparator}lumina_sponsorblock_prefs.json',
-    );
+    return PlatformEnv.appDataFile('sponsorblock_prefs.json') ??
+        File(
+          '${Directory.systemTemp.path}${Platform.pathSeparator}lumina_sponsorblock_prefs.json',
+        );
   }
 
   Future<void> load() async {

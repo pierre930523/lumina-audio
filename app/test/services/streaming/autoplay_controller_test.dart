@@ -1,4 +1,6 @@
 import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lumina_app/models/audio_format.dart';
@@ -12,11 +14,13 @@ import 'package:lumina_app/services/streaming/autoplay_controller.dart';
 import 'package:lumina_app/services/streaming/autoplay_filter.dart';
 import 'package:lumina_app/services/streaming/cross_platform_track_router.dart';
 import 'package:lumina_app/services/streaming/playback_backend.dart';
+import 'package:lumina_app/services/streaming/providers/youtube_music_provider.dart';
 import 'package:lumina_app/services/streaming/recommendation_provider.dart';
 import 'package:lumina_app/services/streaming/secure_credential_store.dart';
 import 'package:lumina_app/services/streaming/stream_resolver.dart';
 import 'package:lumina_app/services/streaming/streaming_manager.dart';
 import 'package:lumina_app/services/streaming/streaming_playback_coordinator.dart';
+import 'package:lumina_app/services/streaming/track_matcher.dart';
 
 const AudioFormat _flacCd = AudioFormat(
   codec: AudioCodec.flac,
@@ -1583,6 +1587,516 @@ void main() {
         controller.setEnabled(true);
         await Future<void>.delayed(const Duration(milliseconds: 20));
         expect(controller.autoQueue, isNotEmpty);
+      },
+    );
+  });
+
+  group('6. P1 Recommendation Quality: MV Normalization, Fuzzy Dedup & Album Cooldown', () {
+    test('TrackMatcher normalizes CJK/English/JP/KR MV titles and preserves edition tags & literal titles', () {
+      expect(
+        TrackMatcher.normalizeTitleForMatching('歌手 - 歌名 【官方MV】'),
+        equals('歌名'),
+      );
+      expect(
+        TrackMatcher.normalizeTitleForMatching('周杰倫 - 晴天「官方版」'),
+        equals('晴天'),
+      );
+      expect(
+        TrackMatcher.normalizeTitleForMatching('Song (Official M/V) [4K]'),
+        equals('song'),
+      );
+      expect(
+        TrackMatcher.normalizeTitleForMatching('Artist - Song (Official M/V) [4K]'),
+        equals('song'),
+      );
+      expect(
+        TrackMatcher.normalizeTitleForMatching('歌名《正式版》'),
+        equals('歌名'),
+      );
+      expect(
+        TrackMatcher.normalizeTitleForMatching('歌名【音樂錄影帶】'),
+        equals('歌名'),
+      );
+      expect(
+        TrackMatcher.normalizeTitleForMatching('歌名 (歌詞版)'),
+        equals('歌名'),
+      );
+      expect(
+        TrackMatcher.normalizeTitleForMatching('Song [HD]'),
+        equals('song'),
+      );
+      expect(
+        TrackMatcher.normalizeTitleForMatching('Song (HQ)'),
+        equals('song'),
+      );
+      expect(
+        TrackMatcher.normalizeTitleForMatching('Hotel California - Remastered 2013'),
+        equals('hotel california'),
+      );
+      expect(
+        TrackMatcher.normalizeTitleForMatching('「アイドル」'),
+        equals('アイドル'),
+      );
+      expect(
+        TrackMatcher.normalizeTitleForMatching('MV'),
+        equals('mv'),
+      );
+    });
+
+    test('AutoplayFilter fuzzy-dedupes MV/VEVO/label duplicates without false-killing short titles', () {
+      final filter = AutoplayFilter();
+      final now = DateTime.utc(2026, 12, 22, 12, 0);
+
+      final seed = _meta(
+        'youtube_music',
+        'seed-sunny',
+        title: '晴天',
+        artist: '周杰倫',
+        album: '葉惠美',
+        durationMs: 269000,
+      );
+      filter.recentHistory.record(
+        _meta(
+          'youtube_music',
+          'hist-blinding',
+          title: 'Blinding Lights',
+          artist: 'The Weeknd',
+          album: 'After Hours',
+          durationMs: 200000,
+        ),
+      );
+      final tail = <TrackMetadata>[
+        _meta(
+          'youtube_music',
+          'tail-run',
+          title: 'Run',
+          artist: 'Artist A',
+          album: 'Album Run',
+          durationMs: 195000,
+        ),
+        _meta(
+          'youtube_music',
+          'tail-bts-run',
+          title: 'Run',
+          artist: 'BTS',
+          album: 'HYYH pt.2',
+          durationMs: 237000,
+        ),
+      ];
+
+      final candidates = <TrackMetadata>[
+        // Label channel + CJK MV title embedding seed artist & title -> DUPLICATE
+        _meta(
+          'youtube_music',
+          'dup-jvr',
+          title: '周杰倫 - 晴天 【官方MV】',
+          artist: '杰威爾音樂 JVR Music',
+          album: 'YouTube Music Radio',
+          durationMs: 274000,
+        ),
+        // VEVO channel matching history track -> DUPLICATE
+        _meta(
+          'youtube_music',
+          'dup-vevo',
+          title: 'Blinding Lights (Official M/V) [4K]',
+          artist: 'TheWeekndVEVO',
+          album: 'YouTube Music Radio',
+          durationMs: 203000,
+        ),
+        // Record label channel matching history track -> DUPLICATE
+        _meta(
+          'youtube_music',
+          'dup-label',
+          title: 'Blinding Lights [HD]',
+          artist: 'Republic Records',
+          album: 'YouTube Music Radio',
+          durationMs: 204000,
+        ),
+        // HYBE label embedding artist + short title "Run" -> DUPLICATE
+        _meta(
+          'youtube_music',
+          'dup-bts-run',
+          title: 'BTS - Run 【官方MV】',
+          artist: 'HYBE LABELS',
+          album: 'YouTube Music Radio',
+          durationMs: 240000,
+        ),
+        // Short title different song under unrelated label -> MUST KEEP
+        _meta(
+          'youtube_music',
+          'keep-short-run',
+          title: 'Run (Official MV)',
+          artist: 'Some Records',
+          album: 'Other Album',
+          durationMs: 195000,
+        ),
+        // CJK short title prefix collision -> MUST KEEP
+        _meta(
+          'youtube_music',
+          'keep-sunny-doll',
+          title: '晴天娃娃',
+          artist: 'Other Singer',
+          album: 'Doll Album',
+          durationMs: 269000,
+        ),
+        // Short English near-match under VEVO -> MUST KEEP
+        _meta(
+          'youtube_music',
+          'keep-shy',
+          title: 'Shy',
+          artist: 'ArtistAVEVO',
+          album: 'Shy Album',
+          durationMs: 195000,
+        ),
+      ];
+
+      final filtered = filter.filterCandidates(
+        candidates: candidates,
+        seed: seed,
+        activeQueueTail: tail,
+        now: now,
+      );
+
+      expect(
+        filtered.map((t) => t.trackId).toList(),
+        <String>['keep-short-run', 'keep-sunny-doll', 'keep-shy'],
+      );
+    });
+
+    test('AutoplayFilter enforces album cooldown, ignores placeholders, and degrades gracefully', () {
+      final filter = AutoplayFilter();
+      final now = DateTime.utc(2026, 12, 22, 12, 0);
+      final seed = _meta('youtube_music', 's', title: 'Seed', artist: 'Seed Artist', album: 'Seed Album');
+
+      // 1. Placeholder album 'YouTube Music Radio' never triggers cooldown.
+      final placeholderCandidates = <TrackMetadata>[
+        _meta('youtube_music', 'p1', title: 'P1', artist: 'Art 1', album: 'YouTube Music Radio'),
+        _meta('youtube_music', 'p2', title: 'P2', artist: 'Art 2', album: 'YouTube Music Radio'),
+        _meta('youtube_music', 'p3', title: 'P3', artist: 'Art 3', album: 'YouTube Music Radio'),
+      ];
+      final placeholderOut = filter.filterCandidates(
+        candidates: placeholderCandidates,
+        seed: seed,
+        activeQueueTail: <TrackMetadata>[
+          _meta('youtube_music', 't0', title: 'T0', artist: 'Art 0', album: 'YouTube Music Radio'),
+        ],
+        now: now,
+      );
+      expect(placeholderOut.map((t) => t.trackId).toList(), <String>['p1', 'p2', 'p3']);
+
+      // 2. Real album cooldown spaces tracks apart across rolling 2-track window.
+      final albumCandidates = <TrackMetadata>[
+        _meta('youtube_music', 'a1', title: 'Track A1', artist: 'Artist 1', album: 'Album X'),
+        _meta('youtube_music', 'a2', title: 'Track A2', artist: 'Artist 2', album: 'Album X'),
+        _meta('youtube_music', 'b1', title: 'Track B1', artist: 'Artist 3', album: 'Album Y'),
+        _meta('youtube_music', 'c1', title: 'Track C1', artist: 'Artist 4', album: 'Album Z'),
+      ];
+      final spaced = filter.filterCandidates(
+        candidates: albumCandidates,
+        seed: seed,
+        activeQueueTail: <TrackMetadata>[
+          _meta('youtube_music', 'tail-x', title: 'Tail X', artist: 'Artist 0', album: 'Album X'),
+        ],
+        now: now,
+      );
+      expect(spaced.map((t) => t.trackId).toList(), <String>['b1', 'c1', 'a1', 'a2']);
+
+      // 3. When every remaining candidate belongs to the same cooled album, degrades gracefully.
+      final sameAlbumOnly = <TrackMetadata>[
+        _meta('youtube_music', 'only1', title: 'Only 1', artist: 'Artist 1', album: 'Album X'),
+        _meta('youtube_music', 'only2', title: 'Only 2', artist: 'Artist 2', album: 'Album X'),
+      ];
+      final degraded = filter.filterCandidates(
+        candidates: sameAlbumOnly,
+        seed: seed,
+        activeQueueTail: <TrackMetadata>[
+          _meta('youtube_music', 'tail-x', title: 'Tail X', artist: 'Artist 0', album: 'Album X'),
+        ],
+        now: now,
+      );
+      expect(degraded.map((t) => t.trackId).toList(), <String>['only1', 'only2']);
+    });
+
+    test(
+      'preferAudioOnlyYtm toggles YTM Radio ATV-first filtering while preserving P0 counterpart dedup (primary and guest fallback)',
+      () async {
+        final prevOverrides = HttpOverrides.current;
+        HttpOverrides.global = null;
+        addTearDown(() => HttpOverrides.global = prevOverrides);
+
+        Map<String, dynamic> panelVideo(
+          String videoId,
+          String title, {
+          required String artist,
+          required String album,
+          required String musicVideoType,
+        }) => <String, dynamic>{
+          'playlistPanelVideoRenderer': <String, dynamic>{
+            'videoId': videoId,
+            'title': <String, dynamic>{'simpleText': title},
+            'longBylineText': <String, dynamic>{
+              'runs': <dynamic>[
+                <String, dynamic>{'text': '$artist • $album'},
+              ],
+            },
+            'lengthText': <String, dynamic>{'simpleText': '3:30'},
+            'navigationEndpoint': <String, dynamic>{
+              'watchEndpoint': <String, dynamic>{
+                'videoId': videoId,
+                'watchEndpointMusicSupportedConfigs': <String, dynamic>{
+                  'watchEndpointMusicConfig': <String, dynamic>{
+                    'musicVideoType': musicVideoType,
+                  },
+                },
+              },
+            },
+          },
+        };
+
+        Map<String, dynamic> panelWrapper(
+          Map<String, dynamic> primary,
+          List<Map<String, dynamic>> counterparts,
+        ) => <String, dynamic>{
+          'playlistPanelVideoWrapperRenderer': <String, dynamic>{
+            'primaryRenderer': primary,
+            'counterpart': counterparts
+                .map((c) => <String, dynamic>{'counterpartRenderer': c})
+                .toList(growable: false),
+          },
+        };
+
+        Map<String, dynamic> responsiveLeak(
+          String videoId,
+          String title, {
+          required String artist,
+        }) => <String, dynamic>{
+          'musicResponsiveListItemRenderer': <String, dynamic>{
+            'playlistItemData': <String, dynamic>{'videoId': videoId},
+            'flexColumns': <dynamic>[
+              <String, dynamic>{
+                'musicResponsiveListItemFlexColumnRenderer': <String, dynamic>{
+                  'text': <String, dynamic>{'simpleText': title},
+                },
+              },
+              <String, dynamic>{
+                'musicResponsiveListItemFlexColumnRenderer': <String, dynamic>{
+                  'text': <String, dynamic>{'simpleText': '$artist • 3:30'},
+                },
+              },
+            ],
+          },
+        };
+
+        final nextPayload = <String, dynamic>{
+          'contents': <String, dynamic>{
+            'playlistPanelRenderer': <String, dynamic>{
+              'contents': <dynamic>[
+                panelWrapper(
+                  panelVideo(
+                    'seedMV00001',
+                    'Seed Song (Official MV)',
+                    artist: 'Seed Artist',
+                    album: 'Seed Album',
+                    musicVideoType: 'MUSIC_VIDEO_TYPE_OMV',
+                  ),
+                  <Map<String, dynamic>>[
+                    panelVideo(
+                      'seedATV0001',
+                      'Seed Song',
+                      artist: 'Seed Artist',
+                      album: 'Seed Album',
+                      musicVideoType: 'MUSIC_VIDEO_TYPE_ATV',
+                    ),
+                  ],
+                ),
+                panelWrapper(
+                  panelVideo(
+                    'wrapOmv0001',
+                    'Wrap Song 1 MV',
+                    artist: 'Artist Wrap 1',
+                    album: 'Album Wrap 1',
+                    musicVideoType: 'MUSIC_VIDEO_TYPE_OMV',
+                  ),
+                  <Map<String, dynamic>>[
+                    panelVideo(
+                      'wrapAtv0001',
+                      'Wrap Song 1',
+                      artist: 'Artist Wrap 1',
+                      album: 'Album Wrap 1',
+                      musicVideoType: 'MUSIC_VIDEO_TYPE_ATV',
+                    ),
+                  ],
+                ),
+                panelVideo(
+                  'mvOnly00002',
+                  'Standalone MV',
+                  artist: 'Artist MV',
+                  album: 'Album MV',
+                  musicVideoType: 'MUSIC_VIDEO_TYPE_OMV',
+                ),
+                panelVideo(
+                  'ugcOnly0003',
+                  'Standalone UGC',
+                  artist: 'Artist UGC',
+                  album: 'Album UGC',
+                  musicVideoType: 'MUSIC_VIDEO_TYPE_UGC',
+                ),
+                panelVideo(
+                  'atvOnly0004',
+                  'Standalone ATV 1',
+                  artist: 'Artist ATV 1',
+                  album: 'Album ATV 1',
+                  musicVideoType: 'MUSIC_VIDEO_TYPE_ATV',
+                ),
+                panelVideo(
+                  'atvOnly0005',
+                  'Standalone ATV 2',
+                  artist: 'Artist ATV 2',
+                  album: 'Album ATV 2',
+                  musicVideoType: 'MUSIC_VIDEO_TYPE_ATV',
+                ),
+              ],
+            },
+            'extraShelf': <String, dynamic>{
+              'contents': <dynamic>[
+                responsiveLeak(
+                  'wrapOmv0001',
+                  'Wrap Song 1 MV Leak',
+                  artist: 'Artist Wrap 1',
+                ),
+                responsiveLeak(
+                  'wrapAtv0001',
+                  'Wrap Song 1 ATV Leak',
+                  artist: 'Artist Wrap 1',
+                ),
+                responsiveLeak(
+                  'seedATV0001',
+                  'Seed Song ATV Leak',
+                  artist: 'Seed Artist',
+                ),
+              ],
+            },
+          },
+        };
+
+        final seenIsAudioOnly = <bool?>[];
+        final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+        server.listen((req) async {
+          final rawBody = await utf8.decoder.bind(req).join();
+          if (req.uri.path == '/youtubei/v1/next') {
+            final decoded = jsonDecode(rawBody) as Map<String, dynamic>;
+            seenIsAudioOnly.add(decoded['isAudioOnly'] as bool?);
+            req.response.statusCode = HttpStatus.ok;
+            req.response.headers.contentType = ContentType.json;
+            req.response.write(jsonEncode(nextPayload));
+            await req.response.close();
+            return;
+          }
+          if (req.uri.path == '/youtubei/v1/search') {
+            req.response.statusCode = HttpStatus.ok;
+            req.response.headers.contentType = ContentType.json;
+            req.response.write(
+              jsonEncode(<String, dynamic>{
+                'contents': <String, dynamic>{
+                  'shelf': <String, dynamic>{
+                    'contents': <dynamic>[
+                      responsiveLeak(
+                        'seedMV00001',
+                        'Seed Song (Official MV)',
+                        artist: 'Seed Artist',
+                      ),
+                    ],
+                  },
+                },
+              }),
+            );
+            await req.response.close();
+            return;
+          }
+          req.response.statusCode = HttpStatus.notFound;
+          await req.response.close();
+        });
+        addTearDown(() => server.close(force: true));
+
+        final settings = RecommendationSettingsController();
+        final ytm = YouTubeMusicProvider(
+          credentialStore: MemorySecureCredentialStore(),
+          baseUrl: 'http://127.0.0.1:${server.port}',
+        );
+        final controller = AutoplayController(
+          providerLookup: (pid) => pid == 'youtube_music' ? ytm : null,
+          settings: settings,
+          isGuestCapableLookup: (pid) => pid == 'youtube_music',
+          refillTargetCount: 3,
+        );
+        addTearDown(() {
+          controller.dispose();
+          ytm.dispose();
+          settings.dispose();
+        });
+
+        final ytmSeed = _trackInfo(
+          'ytm:seedMV00001',
+          title: 'Seed Song (Official MV)',
+          artist: 'Seed Artist',
+          album: 'Seed Album',
+        );
+
+        // 1. Default ON (true): sends isAudioOnly=true, selects ATV only.
+        expect(settings.preferAudioOnlyYtm, isTrue);
+        controller.setUserQueue(
+          <TrackInfo>[ytmSeed],
+          currentTrack: ytmSeed,
+          currentIndex: 0,
+        );
+        await controller.maybeTriggerRefill(
+          seedOverride: TrackMetadata.fromTrackInfo(ytmSeed),
+        );
+        expect(seenIsAudioOnly.last, isTrue);
+        expect(
+          controller.autoQueue.map((t) => t.id).toList(),
+          <String>['ytm:wrapAtv0001', 'ytm:atvOnly0004', 'ytm:atvOnly0005'],
+        );
+
+        // 2. Toggle OFF (false): sends isAudioOnly=false, allows OMV/UGC while
+        //    still deduplicating wrapper counterparts & blocking seed aliases.
+        await settings.setPreferAudioOnlyYtm(false);
+        controller.clearAutoQueue();
+        await controller.maybeTriggerRefill(
+          seedOverride: TrackMetadata.fromTrackInfo(ytmSeed),
+        );
+        expect(seenIsAudioOnly.last, isFalse);
+        expect(
+          controller.autoQueue.map((t) => t.id).toList(),
+          <String>['ytm:wrapOmv0001', 'ytm:mvOnly00002', 'ytm:ugcOnly0003'],
+        );
+        expect(
+          controller.autoQueue.any((t) => t.id == 'ytm:wrapAtv0001'),
+          isFalse,
+        );
+        expect(
+          controller.autoQueue.any((t) => t.id == 'ytm:seedATV0001'),
+          isFalse,
+        );
+
+        // 3. Guest YTM fallback path (local seed) also honors preferAudioOnlyYtm.
+        final localSeed = _trackInfo(
+          'local:seed_local',
+          title: 'Seed Song',
+          artist: 'Seed Artist',
+          album: 'Local Album',
+          providerName: 'Local Library',
+          filePath: '/music/seed.flac',
+        );
+        controller.clearAutoQueue();
+        await controller.maybeTriggerRefill(
+          seedOverride: TrackMetadata.fromTrackInfo(localSeed),
+        );
+        expect(seenIsAudioOnly.last, isFalse);
+        expect(
+          controller.autoQueue.map((t) => t.id).toList(),
+          <String>['ytm:wrapOmv0001', 'ytm:mvOnly00002', 'ytm:ugcOnly0003'],
+        );
       },
     );
   });

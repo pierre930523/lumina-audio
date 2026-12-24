@@ -4,6 +4,8 @@ import 'dart:io';
 
 import 'package:material_ui/material_ui.dart';
 
+import 'platform/platform_env.dart';
+
 enum AlbumViewMode { grid, list }
 
 enum AlbumCoverSizePreset {
@@ -88,15 +90,10 @@ class AlbumLayoutSettingsController extends ChangeNotifier {
     if (Platform.environment.containsKey('FLUTTER_TEST')) {
       return null;
     }
-    final localAppData = Platform.environment['LOCALAPPDATA'];
-    if (localAppData != null && localAppData.isNotEmpty) {
-      return File(
-        '$localAppData${Platform.pathSeparator}LuminaAudio${Platform.pathSeparator}album_layout_prefs.json',
-      );
-    }
-    return File(
-      '${Directory.systemTemp.path}${Platform.pathSeparator}lumina_album_layout_prefs.json',
-    );
+    return PlatformEnv.appDataFile('album_layout_prefs.json') ??
+        File(
+          '${Directory.systemTemp.path}${Platform.pathSeparator}lumina_album_layout_prefs.json',
+        );
   }
 
   Future<void> load() async {

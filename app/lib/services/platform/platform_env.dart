@@ -20,6 +20,73 @@ abstract final class PlatformEnv {
   static bool get showWindowsWindowCaption =>
       !kIsWeb && (Platform.isWindows || isFlutterTest);
 
+  static bool get showMacOsTrafficLightsInset => !kIsWeb && Platform.isMacOS;
+
+  /// Resolves the OS-appropriate persistent application data directory for
+  /// Lumina Audio (Windows `%LOCALAPPDATA%\LuminaAudio`, macOS
+  /// `~/Library/Application Support/LuminaAudio`, Linux
+  /// `$XDG_DATA_HOME/LuminaAudio` or `~/.local/share/LuminaAudio`).
+  static String? appDataDir({
+    String? localAppDataOverride,
+    Map<String, String>? environmentOverride,
+    bool? isWindowsOverride,
+    bool? isMacOSOverride,
+  }) {
+    final sep = (isWindowsOverride ?? (!kIsWeb && Platform.isWindows))
+        ? r'\'
+        : Platform.pathSeparator;
+    final override = localAppDataOverride?.trim();
+    if (override != null && override.isNotEmpty) {
+      final clean = override.endsWith(r'\') || override.endsWith('/')
+          ? override.substring(0, override.length - 1)
+          : override;
+      return '$clean${sep}LuminaAudio';
+    }
+    if (kIsWeb && environmentOverride == null) return null;
+    final env = environmentOverride ?? Platform.environment;
+    final isWin = isWindowsOverride ?? (!kIsWeb && Platform.isWindows);
+    final isMac = isMacOSOverride ?? (!kIsWeb && Platform.isMacOS);
+
+    if (isWin) {
+      final localAppData = env['LOCALAPPDATA']?.trim();
+      if (localAppData != null && localAppData.isNotEmpty) {
+        return '$localAppData${sep}LuminaAudio';
+      }
+      final userProfile = env['USERPROFILE']?.trim();
+      if (userProfile != null && userProfile.isNotEmpty) {
+        return '$userProfile${sep}AppData${sep}Local${sep}LuminaAudio';
+      }
+      return null;
+    }
+
+    if (isMac) {
+      final home = env['HOME']?.trim();
+      if (home != null && home.isNotEmpty) {
+        return '$home/Library/Application Support/LuminaAudio';
+      }
+      return null;
+    }
+
+    final xdg = env['XDG_DATA_HOME']?.trim();
+    if (xdg != null && xdg.isNotEmpty) {
+      return '$xdg/LuminaAudio';
+    }
+    final home = env['HOME']?.trim();
+    if (home != null && home.isNotEmpty) {
+      return '$home/.local/share/LuminaAudio';
+    }
+    return null;
+  }
+
+  static File? appDataFile(
+    String filename, {
+    String? localAppDataOverride,
+  }) {
+    final dir = appDataDir(localAppDataOverride: localAppDataOverride);
+    if (dir == null || dir.isEmpty) return null;
+    return File('$dir${Platform.pathSeparator}$filename');
+  }
+
   static String basenameWithoutExtension(String path) {
     final segments = path
         .split(RegExp(r'[/\\]'))

@@ -51,12 +51,15 @@ String friendlyBrowserName({
   switch (exe) {
     case 'brave.exe':
     case 'brave':
+    case 'brave browser':
       return 'Brave';
     case 'chrome.exe':
     case 'chrome':
+    case 'google chrome':
       return 'Google Chrome';
     case 'msedge.exe':
     case 'msedge':
+    case 'microsoft edge':
       return 'Microsoft Edge';
     case 'vivaldi.exe':
     case 'vivaldi':
@@ -172,10 +175,13 @@ bool isChromiumBrowserExecutable(String exeOrPath, {String? progId}) {
   const chromiumExes = <String>{
     'msedge.exe',
     'msedge',
+    'microsoft edge',
     'chrome.exe',
     'chrome',
+    'google chrome',
     'brave.exe',
     'brave',
+    'brave browser',
     'vivaldi.exe',
     'vivaldi',
     'opera.exe',
@@ -327,13 +333,15 @@ DetectedDefaultBrowser? detectWindowsDefaultBrowser({
   );
 }
 
-/// Detects an installed local Chromium-based Windows browser in priority order:
-/// Microsoft Edge -> Google Chrome -> Brave.
+/// Detects an installed local Chromium-based browser:
+/// - Windows: Microsoft Edge -> Google Chrome -> Brave
+/// - macOS: Google Chrome -> Brave -> Microsoft Edge -> Arc -> Vivaldi -> Chromium
 String? detectLocalBrowserPath({
   List<String>? candidatePathsOverride,
   Map<String, String>? environmentOverride,
   bool Function(String path)? fileExistsOverride,
   bool? isWindowsOverride,
+  bool? isMacOSOverride,
 }) {
   final existsFn = fileExistsOverride ?? (String path) => File(path).existsSync();
 
@@ -347,19 +355,54 @@ String? detectLocalBrowserPath({
     return null;
   }
 
+  final env = environmentOverride ?? Platform.environment;
   final isWindows = isWindowsOverride ?? Platform.isWindows;
-  if (!isWindows) {
+  if (isWindows) {
+    final candidates = buildLocalBrowserCandidatePaths(env);
+    for (final path in candidates) {
+      if (existsFn(path)) {
+        return path;
+      }
+    }
     return null;
   }
 
-  final env = environmentOverride ?? Platform.environment;
-  final candidates = buildLocalBrowserCandidatePaths(env);
-  for (final path in candidates) {
-    if (existsFn(path)) {
-      return path;
+  final isMacOS = isWindowsOverride != true && (isMacOSOverride ?? Platform.isMacOS);
+  if (isMacOS) {
+    final candidates = buildMacOsBrowserCandidatePaths(env);
+    for (final path in candidates) {
+      if (existsFn(path)) {
+        return path;
+      }
     }
+    return null;
   }
   return null;
+}
+
+/// Builds ordered macOS Chromium browser executable paths across `/Applications`
+/// and `$HOME/Applications`.
+List<String> buildMacOsBrowserCandidatePaths(Map<String, String> env) {
+  final home = env['HOME']?.trim();
+  final roots = <String>[
+    '/Applications',
+    if (home != null && home.isNotEmpty) '$home/Applications',
+  ];
+  const bundles = <String>[
+    'Google Chrome.app/Contents/MacOS/Google Chrome',
+    'Brave Browser.app/Contents/MacOS/Brave Browser',
+    'Microsoft Edge.app/Contents/MacOS/Microsoft Edge',
+    'Arc.app/Contents/MacOS/Arc',
+    'Vivaldi.app/Contents/MacOS/Vivaldi',
+    'Chromium.app/Contents/MacOS/Chromium',
+  ];
+  final paths = <String>[];
+  for (final bundle in bundles) {
+    for (final root in roots) {
+      paths.add('$root/$bundle');
+    }
+  }
+  return List<String>.unmodifiable(paths);
 }
 
 /// Builds the ordered Windows browser candidate executable paths across

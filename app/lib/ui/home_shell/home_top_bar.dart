@@ -22,7 +22,11 @@ extension _HomeTopBarBuilder on _HomeScreenState {
     );
     final isDspSelected = _activeTab == HomeTab.dsp;
 
+    final showMacInsetInTopBar = PlatformEnv.showMacOsTrafficLightsInset &&
+        !_windowController.isFullScreenNotifier.value &&
+        (!metrics.showSidebarSpacer || _sidebarCollapsed);
     final leftControls = <Widget>[
+      if (showMacInsetInTopBar) const SizedBox(width: 74),
       if (metrics.showSidebarSpacer)
         IgnorePointer(
           child: ClipRect(
@@ -181,7 +185,8 @@ extension _HomeTopBarBuilder on _HomeScreenState {
       ],
     ];
 
-    final leftEstW = (isDesktop ? 8.0 : 4.0) +
+    final leftEstW = (showMacInsetInTopBar ? 74.0 : 0.0) +
+        (isDesktop ? 8.0 : 4.0) +
         80.0 +
         (metrics.showBrandWordmark ? 114.0 : 0.0);
     final rightEstW = (metrics.showScaleMenu ? 94.0 : 0.0) +
@@ -194,7 +199,7 @@ extension _HomeTopBarBuilder on _HomeScreenState {
             ? ((metrics.isCompactTopBar ? 4.0 : 6.0) +
                 (metrics.isCompactProfile ? 44.0 : 150.0))
             : 0.0) +
-        (isDesktop ? 188.0 : 0.0);
+        (PlatformEnv.showWindowsWindowCaption ? 188.0 : 0.0);
     final capsuleHalfW = _estimateCapsuleHalfWidth(metrics);
     final canTrueCenterCapsule = metrics.showCapsuleInTopBar &&
         !_topSearchExpanded &&
@@ -324,7 +329,7 @@ extension _HomeTopBarBuilder on _HomeScreenState {
       child: Padding(
         padding: const EdgeInsets.only(left: 4, right: 6),
         child: Text(
-          'Lumina Audio',
+          'Ovelo',
           key: const Key('topbar_brand_wordmark'),
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
@@ -368,7 +373,7 @@ extension _HomeTopBarBuilder on _HomeScreenState {
                     opacity: (1.0 - t).clamp(0.0, 1.0),
                     child: IgnorePointer(
                       child: Text(
-                        'Lumina Audio',
+                        'Ovelo',
                         key: isSidebarless ? const Key('topbar_brand_wordmark') : null,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,

@@ -2,15 +2,10 @@ part of '../mock_audio_service.dart';
 
 mixin _MockProvidersAndProfilesMixin on _MockAudioServiceBase {
   File _providerPrefsFile() {
-    final localAppData = Platform.environment['LOCALAPPDATA'];
-    if (localAppData != null && localAppData.isNotEmpty) {
-      return File(
-        '$localAppData${Platform.pathSeparator}LuminaAudio${Platform.pathSeparator}provider_prefs.json',
-      );
-    }
-    return File(
-      '${Directory.systemTemp.path}${Platform.pathSeparator}lumina_provider_prefs.json',
-    );
+    return PlatformEnv.appDataFile('provider_prefs.json') ??
+        File(
+          '${Directory.systemTemp.path}${Platform.pathSeparator}lumina_provider_prefs.json',
+        );
   }
 
   Future<void> _ensureProvidersLoaded() async {

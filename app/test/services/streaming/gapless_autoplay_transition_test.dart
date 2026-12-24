@@ -1211,7 +1211,7 @@ void main() {
         duration: const Duration(seconds: 210),
         position: Duration.zero,
         isPlaying: true,
-        tooltip: 'Lumina Audio — Song B - Artist B',
+        tooltip: 'Ovelo — Song B - Artist B',
         nowPlayingLabel: '正在播放：Song B - Artist B',
       );
 

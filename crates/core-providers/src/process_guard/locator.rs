@@ -3,7 +3,7 @@ use std::path::{Path, PathBuf};
 
 use crate::error::ProviderError;
 
-const MAX_VENDOR_PARENT_DEPTH: usize = 6;
+const MAX_VENDOR_PARENT_DEPTH: usize = if cfg!(target_os = "macos") { 12 } else { 6 };
 
 /// External helper binaries managed by Lumina providers.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -250,7 +250,38 @@ impl BinaryLocator {
                     return Ok(found);
                 }
 
+                #[cfg(target_os = "macos")]
+                if let Some(contents_dir) = exe_dir.parent() {
+                    let mac_resources_bin = contents_dir.join("Resources").join("bin");
+                    if let Some(found) =
+                        check_dir(&mac_resources_bin, exe_name, subdirs, &mut searched)
+                    {
+                        return Ok(found);
+                    }
+                }
+
                 for ancestor in exe_dir.ancestors().take(MAX_VENDOR_PARENT_DEPTH + 1) {
+                    #[cfg(target_os = "macos")]
+                    {
+                        let app_mac_vendor = ancestor
+                            .join("app")
+                            .join("macos")
+                            .join("vendor")
+                            .join("bin");
+                        if let Some(found) =
+                            check_dir(&app_mac_vendor, exe_name, subdirs, &mut searched)
+                        {
+                            return Ok(found);
+                        }
+
+                        let mac_vendor = ancestor.join("macos").join("vendor").join("bin");
+                        if let Some(found) =
+                            check_dir(&mac_vendor, exe_name, subdirs, &mut searched)
+                        {
+                            return Ok(found);
+                        }
+                    }
+
                     let app_vendor = ancestor
                         .join("app")
                         .join("windows")
@@ -332,7 +363,19 @@ fn user_updated_bin_dir() -> Option<PathBuf> {
             .filter(|v| !v.is_empty())
             .map(|base| PathBuf::from(base).join("LuminaAudio").join("bin"))
     }
-    #[cfg(not(target_os = "windows"))]
+    #[cfg(target_os = "macos")]
+    {
+        std::env::var_os("HOME")
+            .filter(|v| !v.is_empty())
+            .map(|home| {
+                PathBuf::from(home)
+                    .join("Library")
+                    .join("Application Support")
+                    .join("LuminaAudio")
+                    .join("bin")
+            })
+    }
+    #[cfg(not(any(target_os = "windows", target_os = "macos")))]
     {
         if let Some(xdg) = std::env::var_os("XDG_DATA_HOME").filter(|v| !v.is_empty()) {
             return Some(PathBuf::from(xdg).join("lumina-audio").join("bin"));

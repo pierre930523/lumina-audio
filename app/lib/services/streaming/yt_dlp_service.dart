@@ -6,6 +6,7 @@ import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart';
 
 import '../../models/streaming_models.dart';
+import '../platform/platform_env.dart';
 import 'ffmpeg_audio_proxy.dart';
 import 'sidecar_lifecycle_binder.dart';
 import 'streaming_logger.dart';
@@ -29,12 +30,20 @@ part 'yt_dlp/yt_dlp_version_helpers.dart';
 class YtDlpService extends ChangeNotifier {
   static final YtDlpService instance = YtDlpService();
 
-  static const String ytDlpBinaryName = 'yt-dlp.exe';
+  static String get ytDlpBinaryName =>
+      Platform.isWindows ? 'yt-dlp.exe' : 'yt-dlp';
+  static String get ytDlpReleaseAssetName => Platform.isWindows
+      ? 'yt-dlp.exe'
+      : (Platform.isMacOS ? 'yt-dlp_macos' : 'yt-dlp_linux');
   static const String ytDlpZipappName = 'yt-dlp-youtube.pyz';
-  static const String pythonBinaryName = 'python.exe';
-  static const String quickJsBinaryName = 'qjs.exe';
-  static const String denoBinaryName = 'deno.exe';
-  static const String ffmpegBinaryName = 'ffmpeg.exe';
+  static String get pythonBinaryName =>
+      Platform.isWindows ? 'python.exe' : 'python3';
+  static String get quickJsBinaryName =>
+      Platform.isWindows ? 'qjs.exe' : 'qjs';
+  static String get denoBinaryName =>
+      Platform.isWindows ? 'deno.exe' : 'deno';
+  static String get ffmpegBinaryName =>
+      Platform.isWindows ? 'ffmpeg.exe' : 'ffmpeg';
   static const String licenseFileName = 'THIRD_PARTY_LICENSES.txt';
 
   static const String defaultAudioFormatSelector =

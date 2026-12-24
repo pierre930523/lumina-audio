@@ -6,6 +6,7 @@ import 'package:crypto/crypto.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lumina_app/models/audio_format.dart';
 import 'package:lumina_app/models/playback_state.dart';
+import 'package:lumina_app/models/recommendation_models.dart';
 import 'package:lumina_app/models/streaming_models.dart';
 import 'package:lumina_app/models/streaming_provider_meta.dart';
 import 'package:lumina_app/services/library_index_cache.dart';
@@ -1579,6 +1580,175 @@ void main() {
       // dispose() stops all child processes!
       coordinator.dispose();
       expect(fakeYtDlp.stopAllCalls, 1);
+    });
+  });
+
+  group('Stage 3.7 (P1): Radio ATV-first prioritization & seed counterpart guard', () {
+    Map<String, dynamic> radioItem(
+      String videoId,
+      String title, {
+      String artist = 'Radio Artist',
+      String album = 'Radio Album',
+      String? musicVideoType,
+    }) {
+      return <String, dynamic>{
+        'playlistPanelVideoRenderer': <String, dynamic>{
+          'videoId': videoId,
+          'title': <String, dynamic>{'simpleText': title},
+          'longBylineText': <String, dynamic>{
+            'runs': <dynamic>[
+              <String, dynamic>{'text': '$artist • $album'},
+            ],
+          },
+          'lengthText': <String, dynamic>{'simpleText': '3:30'},
+          if (musicVideoType != null)
+            'navigationEndpoint': <String, dynamic>{
+              'watchEndpoint': <String, dynamic>{
+                'videoId': videoId,
+                'watchEndpointMusicSupportedConfigs': <String, dynamic>{
+                  'watchEndpointMusicConfig': <String, dynamic>{
+                    'musicVideoType': musicVideoType,
+                  },
+                },
+              },
+            },
+        },
+      };
+    }
+
+    test('omits OMV/UGC when ATV count satisfies limit, and falls back to OMV/UGC when ATV is insufficient', () async {
+      final prevOverrides = HttpOverrides.current;
+      HttpOverrides.global = null;
+      addTearDown(() => HttpOverrides.global = prevOverrides);
+
+      var payload = <String, dynamic>{};
+      final server = await _startServer((req, body) async {
+        if (req.uri.path == '/youtubei/v1/next') {
+          return _sendJson(req.response, HttpStatus.ok, payload);
+        }
+        return _sendJson(req.response, HttpStatus.notFound, {});
+      });
+      addTearDown(() => server.close(force: true));
+
+      final provider = YouTubeMusicProvider(
+        credentialStore: MemorySecureCredentialStore(),
+        baseUrl: 'http://127.0.0.1:${server.port}',
+      );
+      addTearDown(provider.dispose);
+
+      // Case 1: Sufficient ATV tracks -> returns ONLY ATV, drops OMV/UGC/unknown.
+      payload = <String, dynamic>{
+        'contents': <String, dynamic>{
+          'playlistPanelRenderer': <String, dynamic>{
+            'contents': <dynamic>[
+              radioItem('omvTrack001', 'MV 1', musicVideoType: 'MUSIC_VIDEO_TYPE_OMV'),
+              radioItem('atvTrack001', 'Audio 1', musicVideoType: 'MUSIC_VIDEO_TYPE_ATV'),
+              radioItem('ugcTrack001', 'UGC 1', musicVideoType: 'MUSIC_VIDEO_TYPE_UGC'),
+              radioItem('unkTrack001', 'Unknown 1'),
+              radioItem('atvTrack002', 'Audio 2', musicVideoType: 'MUSIC_VIDEO_TYPE_ATV'),
+              radioItem('atvTrack003', 'Audio 3', musicVideoType: 'MUSIC_VIDEO_TYPE_ATV'),
+            ],
+          },
+        },
+      };
+      final atvOnly = await provider.getTrackRadio(
+        const TrackMetadata(
+          providerId: 'youtube_music',
+          trackId: 'ytm:seedVid0001',
+          title: 'Seed Track',
+          artist: 'Seed Artist',
+        ),
+        limit: 2,
+      );
+      expect(atvOnly.tracks.map((t) => t.trackId).toList(), <String>[
+        'atvTrack001',
+        'atvTrack002',
+      ]);
+
+      // Case 2: Insufficient ATV tracks -> ATV > unknown > OMV/UGC fallback to fill limit.
+      payload = <String, dynamic>{
+        'contents': <String, dynamic>{
+          'playlistPanelRenderer': <String, dynamic>{
+            'contents': <dynamic>[
+              radioItem('omvCover001', 'Cover MV', musicVideoType: 'MUSIC_VIDEO_TYPE_OMV'),
+              radioItem('ugcCover001', 'Cover UGC', musicVideoType: 'MUSIC_VIDEO_TYPE_UGC'),
+              radioItem('unkCover001', 'Cover Unknown'),
+              radioItem('atvCover001', 'Audio Only', musicVideoType: 'MUSIC_VIDEO_TYPE_ATV'),
+            ],
+          },
+        },
+      };
+      final withFallback = await provider.getTrackRadio(
+        const TrackMetadata(
+          providerId: 'youtube_music',
+          trackId: 'ytm:seedVid0002',
+          title: 'Niche Cover',
+          artist: 'Indie Artist',
+        ),
+        limit: 3,
+      );
+      expect(withFallback.tracks.map((t) => t.trackId).toList(), <String>[
+        'atvCover001',
+        'unkCover001',
+        'omvCover001',
+      ]);
+
+      // Case 3: Seed is MV with ATV counterpart wrapper -> distinct album videoId with same title+artist is blocked.
+      payload = <String, dynamic>{
+        'contents': <String, dynamic>{
+          'playlistPanelRenderer': <String, dynamic>{
+            'contents': <dynamic>[
+              <String, dynamic>{
+                'playlistPanelVideoWrapperRenderer': <String, dynamic>{
+                  'primaryRenderer': radioItem(
+                    'seedMV00001',
+                    'Same Song (Official MV)',
+                    artist: 'Hero Artist',
+                    musicVideoType: 'MUSIC_VIDEO_TYPE_OMV',
+                  ),
+                  'counterpart': <dynamic>[
+                    <String, dynamic>{
+                      'counterpartRenderer': radioItem(
+                        'seedATV0001',
+                        'Same Song',
+                        artist: 'Hero Artist',
+                        album: 'Hero Album',
+                        musicVideoType: 'MUSIC_VIDEO_TYPE_ATV',
+                      ),
+                    },
+                  ],
+                },
+              },
+              radioItem(
+                'seedATV9999',
+                'Same Song',
+                artist: 'Hero Artist',
+                album: 'Hero Album',
+                musicVideoType: 'MUSIC_VIDEO_TYPE_ATV',
+              ),
+              radioItem(
+                'nextReal001',
+                'Next Real Song',
+                artist: 'Other Artist',
+                album: 'Other Album',
+                musicVideoType: 'MUSIC_VIDEO_TYPE_ATV',
+              ),
+            ],
+          },
+        },
+      };
+      final guarded = await provider.getTrackRadio(
+        const TrackMetadata(
+          providerId: 'youtube_music',
+          trackId: 'ytm:seedMV00001',
+          title: 'Same Song (Official MV)',
+          artist: 'Hero Artist',
+        ),
+        limit: 5,
+      );
+      expect(guarded.tracks.map((t) => t.trackId).toList(), <String>[
+        'nextReal001',
+      ]);
     });
   });
 }

@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <defs>
+    <linearGradient id="bgOvelo" x1="12%" y1="0%" x2="88%" y2="100%">
+      <stop offset="0%" stop-color="#0B0D14"/>
+      <stop offset="52%" stop-color="#15223D"/>
+      <stop offset="100%" stop-color="#1F3B73"/>
+    </linearGradient>
+    <linearGradient id="rimOvelo" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#05080F" stop-opacity="0.30"/>
+    </linearGradient>
+    <clipPath id="ovSlice1"><rect x="200" y="250" width="624" height="146"/></clipPath>
+    <clipPath id="ovSlice2"><rect x="200" y="414" width="624" height="88"/></clipPath>
+    <clipPath id="ovSlice3"><rect x="200" y="520" width="624" height="88"/></clipPath>
+    <clipPath id="ovSlice4"><rect x="200" y="626" width="624" height="148"/></clipPath>
+  </defs>
+
+  <rect x="96" y="96" width="832" height="832" rx="188" fill="url(#bgOvelo)"/>
+  <rect x="97.5" y="97.5" width="829" height="829" rx="186.5" fill="none" stroke="url(#rimOvelo)" stroke-width="3"/>
+
+  <!-- Linear × Qobuz inspired diagonally sliced propagating O ring -->
+  <g transform="rotate(-38 512 512)">
+    <circle cx="512" cy="512" r="155" fill="none" stroke="#FFFFFF" stroke-width="102" clip-path="url(#ovSlice1)" opacity="1.00"/>
+    <circle cx="512" cy="512" r="155" fill="none" stroke="#FFFFFF" stroke-width="102" clip-path="url(#ovSlice2)" opacity="0.76"/>
+    <circle cx="512" cy="512" r="155" fill="none" stroke="#FFFFFF" stroke-width="102" clip-path="url(#ovSlice3)" opacity="0.48"/>
+    <circle cx="512" cy="512" r="155" fill="none" stroke="#FFFFFF" stroke-width="102" clip-path="url(#ovSlice4)" opacity="0.22"/>
+  </g>
+</svg>

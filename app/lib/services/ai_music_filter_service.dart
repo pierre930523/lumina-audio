@@ -9,6 +9,7 @@ import '../models/ai_music_filter_models.dart';
 import '../models/playback_state.dart';
 import '../models/recommendation_models.dart';
 import '../models/streaming_models.dart';
+import 'platform/platform_env.dart';
 import 'recommendation_settings_controller.dart';
 import 'streaming/streaming_provider.dart';
 
@@ -99,16 +100,10 @@ class AiMusicFilterService extends ChangeNotifier {
   File? _resolveCacheFile() {
     if (cacheFileOverride != null) return cacheFileOverride;
     if (Platform.environment.containsKey('FLUTTER_TEST')) return null;
-    final localAppData = Platform.environment['LOCALAPPDATA'];
-    if (localAppData != null && localAppData.trim().isNotEmpty) {
-      final sep = Platform.pathSeparator;
-      return File(
-        '${localAppData.trim()}${sep}LuminaAudio${sep}ai_blocklist_cache.json',
-      );
-    }
-    return File(
-      '${Directory.systemTemp.path}${Platform.pathSeparator}lumina_ai_blocklist_cache.json',
-    );
+    return PlatformEnv.appDataFile('ai_blocklist_cache.json') ??
+        File(
+          '${Directory.systemTemp.path}${Platform.pathSeparator}lumina_ai_blocklist_cache.json',
+        );
   }
 
   bool _isCacheMissingOrStale() {

@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../models/ingestion_models.dart';
 import 'platform/file_picker_service.dart';
+import 'platform/platform_env.dart';
 
 class MusicFolderEntry {
   final String path;
@@ -125,15 +126,10 @@ class LibrarySettingsController extends ChangeNotifier {
   }
 
   File _prefsFile() {
-    final localAppData = Platform.environment['LOCALAPPDATA'];
-    if (localAppData != null && localAppData.isNotEmpty) {
-      return File(
-        '$localAppData${Platform.pathSeparator}LuminaAudio${Platform.pathSeparator}library_prefs.json',
-      );
-    }
-    return File(
-      '${Directory.systemTemp.path}${Platform.pathSeparator}lumina_library_prefs.json',
-    );
+    return PlatformEnv.appDataFile('library_prefs.json') ??
+        File(
+          '${Directory.systemTemp.path}${Platform.pathSeparator}lumina_library_prefs.json',
+        );
   }
 
   Future<void> load() async {

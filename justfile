@@ -110,6 +110,10 @@ flutter-run-mac: ffi-build
 deps-prepare:
     powershell.exe -NoLogo -ExecutionPolicy Bypass -File scripts/prepare_release_deps.ps1
 
+# Download & verify macOS runtime binaries into `app/macos/vendor/bin/` (yt-dlp, deno, licenses)
+deps-prepare-mac:
+    bash scripts/prepare_release_deps_macos.sh
+
 # Run full local verification suite across Rust, DAG boundaries, FFI parity, and Flutter
 verify-all: fmt-check rust-check rust-lint rust-dag ffi-check rust-test flutter-analyze flutter-test
 
@@ -117,3 +121,7 @@ verify-all: fmt-check rust-check rust-lint rust-dag ffi-check rust-test flutter-
 release-win:
     cargo build --release -p core-ffi
     powershell.exe -NoLogo -ExecutionPolicy Bypass -File scripts/build_release.ps1 -SkipPrepareDeps
+
+# Build Release `libcore_ffi.dylib` and assemble verified macOS Release `.app` bundle
+release-mac:
+    bash scripts/build_release_macos.sh

@@ -9,6 +9,7 @@ import '../playback_persistence_service.dart';
 import '../recommendation_settings_controller.dart';
 import 'autoplay_filter.dart';
 import 'cross_platform_track_router.dart';
+import 'providers/youtube_music_provider.dart';
 import 'recommendation_provider.dart';
 import 'streaming_logger.dart';
 
@@ -49,6 +50,7 @@ class AutoplayController {
   int _userCursorIndex = -1;
   int _queueEpoch = 0;
   bool _enabled = true;
+  bool _preferAudioOnlyYtm = true;
   Future<void>? _inFlightRefill;
   int _inFlightRefillEpoch = -1;
   CancellationToken? _inFlightRefillCancel;
@@ -86,6 +88,7 @@ class AutoplayController {
        refillTargetCount = refillTargetCount < 1 ? 1 : refillTargetCount {
     if (settings != null) {
       _enabled = settings!.autoplayEnabled;
+      _preferAudioOnlyYtm = settings!.preferAudioOnlyYtm;
       settings!.addListener(_onSettingsChanged);
     }
     aiMusicFilter?.addListener(_onAiFilterChanged);
@@ -105,13 +108,7 @@ class AutoplayController {
     }
   }
 
-  void _onSettingsChanged() {
-    if (_disposed || settings == null) return;
-    final next = settings!.autoplayEnabled;
-    if (next != _enabled) {
-      setEnabled(next);
-    }
-  }
+  void _onSettingsChanged() => _onSettingsChangedImpl();
 
   void _log(String message) {
     final sink = logSink;

@@ -10,6 +10,7 @@ import '../models/studio_models.dart';
 import 'ai_music_filter_service.dart';
 import 'audio_service.dart';
 import 'library_index_cache.dart';
+import 'platform/platform_env.dart';
 import 'streaming/streaming_manager.dart';
 import 'streaming/streaming_provider.dart';
 
@@ -104,16 +105,10 @@ class ReleaseRadarService extends ChangeNotifier {
   File? _resolveCacheFile() {
     if (cacheFileOverride != null) return cacheFileOverride;
     if (Platform.environment.containsKey('FLUTTER_TEST')) return null;
-    final localAppData = Platform.environment['LOCALAPPDATA'];
-    if (localAppData != null && localAppData.trim().isNotEmpty) {
-      final sep = Platform.pathSeparator;
-      return File(
-        '${localAppData.trim()}${sep}LuminaAudio${sep}release_radar_cache.json',
-      );
-    }
-    return File(
-      '${Directory.systemTemp.path}${Platform.pathSeparator}lumina_release_radar_cache.json',
-    );
+    return PlatformEnv.appDataFile('release_radar_cache.json') ??
+        File(
+          '${Directory.systemTemp.path}${Platform.pathSeparator}lumina_release_radar_cache.json',
+        );
   }
 
   ({List<String> ordered, Set<String> preferredLower, Set<String> bannedLower})

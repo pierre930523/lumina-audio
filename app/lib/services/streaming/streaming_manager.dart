@@ -12,6 +12,7 @@ import '../../models/stream_source_spec.dart';
 import '../../models/streaming_models.dart';
 import '../../models/streaming_provider_meta.dart';
 import '../../models/studio_models.dart';
+import '../platform/platform_env.dart';
 import 'auth_manager.dart';
 import 'l1_stream_cache.dart';
 import 'local_browser_auth_service.dart';

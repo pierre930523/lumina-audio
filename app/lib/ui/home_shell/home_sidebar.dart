@@ -66,11 +66,13 @@ extension _HomeSidebarBuilder on _HomeScreenState {
               width: width,
               height: WindowDragBar.kDefaultHeight,
               child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 18),
+                padding: PlatformEnv.showMacOsTrafficLightsInset
+                    ? const EdgeInsets.fromLTRB(78, 0, 14, 0)
+                    : const EdgeInsets.symmetric(horizontal: 18),
                 child: Align(
                   alignment: Alignment.centerLeft,
                   child: Text(
-                    'Lumina Audio',
+                    'Ovelo',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(

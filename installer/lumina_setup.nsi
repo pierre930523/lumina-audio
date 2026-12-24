@@ -1,17 +1,17 @@
-﻿; NSIS Modern UI 2 Installer Script for Lumina Audio v0.2.7
+﻿; NSIS Modern UI 2 Installer Script for Ovelo v0.2.7
 Unicode True
 SetCompressor /SOLID lzma
 
-!define APP_NAME "Lumina Audio"
+!define APP_NAME "Ovelo"
 !define APP_VERSION "0.2.7"
-!define APP_PUBLISHER "Lumina Audio Team"
+!define APP_PUBLISHER "Ovelo Team"
 !define APP_URL "https://github.com/pierre930523/lumina-audio"
 !define APP_EXE "lumina_app.exe"
 !define UNINSTALL_REG_KEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\LuminaAudio"
 
 Name "${APP_NAME} v${APP_VERSION}"
-OutFile "..\dist\Lumina-Audio-Setup-v${APP_VERSION}.exe"
-InstallDir "$LOCALAPPDATA\Programs\Lumina Audio"
+OutFile "..\dist\Ovelo-Setup-v${APP_VERSION}.exe"
+InstallDir "$LOCALAPPDATA\Programs\Ovelo"
 InstallDirRegKey HKCU "Software\LuminaAudio" "Install_Dir"
 RequestExecutionLevel user
 BrandingText "${APP_NAME} v${APP_VERSION} — Audiophile Lossless Music Player"
@@ -43,7 +43,7 @@ VIAddVersionKey /LANG=${LANG_TRADCHINESE} "FileVersion" "${APP_VERSION}.0"
 VIAddVersionKey /LANG=${LANG_TRADCHINESE} "ProductVersion" "${APP_VERSION}.0"
 VIAddVersionKey /LANG=${LANG_TRADCHINESE} "LegalCopyright" "MIT License - ${APP_PUBLISHER}"
 
-Section "Lumina Audio 主程式 (必選)" SecCore
+Section "Ovelo 主程式 (必選)" SecCore
   SectionIn RO
   SetOutPath "$INSTDIR"
 

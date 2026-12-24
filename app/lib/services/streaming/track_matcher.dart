@@ -8,8 +8,18 @@ import '../../models/recommendation_models.dart';
 class TrackMatcher {
   static const int maxDurationDeltaMs = 5000;
 
+  static const String _mvKeywordPattern =
+      r'(?:(?:official\s+)?m/?v|official\s+(?:(?:music|lyric)\s+)?video|(?:music|lyric)\s+video|4k|hd|hq)';
+  static const String _cjkMvKeywordPattern =
+      r'(?:官方\s*m/?v|公式\s*m/?v|官方版|正式版|音樂錄影帶|音乐录影带|歌詞版|歌词版)';
+
+  static final RegExp _mvNoiseCheckRegex = RegExp(
+    r'(?:\b' + _mvKeywordPattern + r'\b|' + _cjkMvKeywordPattern + r')',
+    caseSensitive: false,
+  );
+
   static final RegExp _bracketEditionRegex = RegExp(
-    r'\s*[\(\[\{【][^)\]}】]*\b(?:'
+    r'\s*[\(\[\{【「『《][^)\]}】」』》]*(?:\b(?:'
     r'(?:re)?master(?:ed)?|'
     r'deluxe(?:\s+(?:edition|version))?|'
     r'super\s+deluxe|'
@@ -19,8 +29,10 @@ class TrackMatcher {
     r"collector'?s?\s+edition|"
     r'bonus\s+track(?:\s+version)?|'
     r'(?:limited|standard|digital)\s+edition|'
-    r'official(?:\s+(?:(?:music|lyric)\s+)?(?:audio|video|mv|visualizer))?|'
+    r'official(?:\s+(?:(?:music|lyric)\s+)?(?:audio|video|m/?v|visualizer))?|'
     r'(?:music|lyric)\s+video|'
+    r'm/?v|'
+    r'4k|hd|hq|'
     r'audio\s+only|'
     r'visualizer|'
     r'explicit|'
@@ -33,25 +45,46 @@ class TrackMatcher {
     r'spatial\s+audio|'
     r'dolby\s+atmos|'
     r'feat\.?|ft\.?|featuring'
-    r')\b[^)\]}】]*[\)\]}】]',
+    r')\b|'
+    r'官方\s*m/?v|公式\s*m/?v|官方版|正式版|音樂錄影帶|音乐录影带|歌詞版|歌词版'
+    r')[^)\]}】」』》]*[\)\]}】」』》]',
     caseSensitive: false,
   );
 
   static final RegExp _dashEditionRegex = RegExp(
-    r'\s+[-–—]\s+.*?\b(?:'
+    r'\s+[-–—|]\s+.*?(?:\b(?:'
     r'(?:re)?master(?:ed)?|'
     r'deluxe|expanded|special|anniversary|'
-    r'official(?:\s+(?:audio|video|mv))?|'
+    r'official(?:\s+(?:audio|video|m/?v))?|'
+    r'm/?v|4k|hd|hq|'
     r'explicit|clean|'
     r'radio\s+edit|'
     r'(?:single|album|original)\s+version|'
     r'edition|mono|stereo'
-    r')\b.*$',
+    r')\b|'
+    r'官方\s*m/?v|公式\s*m/?v|官方版|正式版|音樂錄影帶|音乐录影带|歌詞版|歌词版'
+    r').*$',
     caseSensitive: false,
   );
 
   static final RegExp _trailingFeatTitleRegex = RegExp(
     r'\s+(?:feat\.|ft\.|featuring)\s+.*$',
+    caseSensitive: false,
+  );
+
+  static final RegExp _trailingMvNoiseRegex = RegExp(
+    r'(?:\s+' + _mvKeywordPattern + r'|\s*' + _cjkMvKeywordPattern + r')$',
+    caseSensitive: false,
+  );
+
+  static final RegExp _artistTitleDashRegex = RegExp(
+    r'^(.+?)\s+[-–—]\s+(.+)$',
+  );
+
+  static final RegExp _subtitleVariantLeadRegex = RegExp(
+    r'^(?:live|acoustic|remix|mix|edit|ver\.?|version|part|pt\.?|'
+    r'instrumental|karaoke|demo|slowed|sped\s+up|nightcore|'
+    r'intro|outro|ost)\b',
     caseSensitive: false,
   );
 
@@ -61,6 +94,10 @@ class TrackMatcher {
     unicode: true,
   );
   static final RegExp _multiSpaceRegex = RegExp(r'\s+');
+  static final RegExp _artistSuffixNoiseRegex = RegExp(
+    r'(?:\s*-\s*topic|\s*official|\s*vevo|\s*music|\s*channel)+$',
+    caseSensitive: false,
+  );
 
   /// Normalizes an ISRC by trimming, removing hyphens/whitespace, and uppercasing.
   /// Returns `null` if the normalized value is empty.
@@ -82,22 +119,93 @@ class TrackMatcher {
     return extractPrimaryArtistDisplay(artist).toLowerCase();
   }
 
-  /// Normalizes a track title by folding width/case, stripping edition/noise
-  /// tags (`Remastered`, `Deluxe Edition`, `Official Audio`, `Explicit`, `feat.`,
-  /// etc.), and removing punctuation.
-  static String normalizeTitleForMatching(String title) {
+  static String _stripArtistPrefixIfApplicable(
+    String s, {
+    required bool hadMvNoise,
+    String? primaryArtist,
+  }) {
+    final match = _artistTitleDashRegex.firstMatch(s);
+    if (match == null) return s;
+    final left = match.group(1)?.trim() ?? '';
+    final right = match.group(2)?.trim() ?? '';
+    if (left.isEmpty || right.isEmpty) return s;
+    if (_subtitleVariantLeadRegex.hasMatch(right)) return s;
+
+    var shouldStrip = hadMvNoise;
+    if (!shouldStrip && primaryArtist != null && primaryArtist.trim().isNotEmpty) {
+      final normLeft = normalizeArtistForMatching(left);
+      final compactLeft = normLeft
+          .replaceFirst(_artistSuffixNoiseRegex, '')
+          .replaceAll(' ', '');
+      final candidates = <String>{
+        normalizeArtistForMatching(primaryArtist),
+        normalizeArtistForMatching(extractPrimaryArtist(primaryArtist)),
+      };
+      for (final rawArt in candidates) {
+        if (rawArt.isEmpty) continue;
+        final compactArt = rawArt
+            .replaceFirst(_artistSuffixNoiseRegex, '')
+            .replaceAll(' ', '');
+        if (compactArt.length < 2) continue;
+        if (normLeft == rawArt ||
+            compactLeft == compactArt ||
+            (compactArt.length >= 2 && compactLeft.contains(compactArt)) ||
+            (compactLeft.length >= 2 && compactArt.contains(compactLeft))) {
+          shouldStrip = true;
+          break;
+        }
+      }
+    }
+
+    return shouldStrip ? right : s;
+  }
+
+  /// Normalizes a track title by folding width/case, stripping edition/MV
+  /// noise tags (`Remastered`, `Deluxe Edition`, `Official Audio`, `M/V`,
+  /// `官方MV`, `4K`, `feat.`, etc.), optionally stripping `Artist - Title`
+  /// prefixes, and removing punctuation.
+  static String normalizeTitleForMatching(
+    String title, {
+    String? primaryArtist,
+  }) {
     var s = normalizeWidthAndCase(title);
     if (s.isEmpty) return '';
 
-    // Loop until fixed point in case multiple edition tags appear consecutively.
+    var hadMvNoise = false;
     String prev;
     do {
       prev = s;
-      s = s.replaceAll(_bracketEditionRegex, ' ');
+      s = s.replaceAllMapped(_bracketEditionRegex, (m) {
+        if (_mvNoiseCheckRegex.hasMatch(m.group(0)!)) {
+          hadMvNoise = true;
+        }
+        return ' ';
+      });
+      final beforeDash = s;
       s = s.replaceFirst(_dashEditionRegex, '');
+      if (s != beforeDash) {
+        final removed = beforeDash.substring(s.length);
+        if (_mvNoiseCheckRegex.hasMatch(removed)) {
+          hadMvNoise = true;
+        }
+      }
       s = s.replaceFirst(_trailingFeatTitleRegex, '');
       s = s.replaceAll(_multiSpaceRegex, ' ').trim();
+      final trailingMatch = _trailingMvNoiseRegex.firstMatch(s);
+      if (trailingMatch != null) {
+        final stripped = s.substring(0, trailingMatch.start).trim();
+        if (stripped.isNotEmpty) {
+          hadMvNoise = true;
+          s = stripped;
+        }
+      }
     } while (s != prev);
+
+    s = _stripArtistPrefixIfApplicable(
+      s,
+      hadMvNoise: hadMvNoise,
+      primaryArtist: primaryArtist,
+    );
 
     s = s.replaceAll(_apostropheRegex, '');
     s = s.replaceAll(_nonAlnumSpaceRegex, ' ');
@@ -194,8 +302,14 @@ class TrackMatcher {
       }
     }
 
-    final qTitle = normalizeTitleForMatching(query.title);
-    final cTitle = normalizeTitleForMatching(candidate.title);
+    final qTitle = normalizeTitleForMatching(
+      query.title,
+      primaryArtist: query.artist,
+    );
+    final cTitle = normalizeTitleForMatching(
+      candidate.title,
+      primaryArtist: candidate.artist,
+    );
     if (qTitle.isEmpty || cTitle.isEmpty) {
       return null;
     }

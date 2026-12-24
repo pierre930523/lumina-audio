@@ -5,6 +5,7 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 
 import '../models/podcast_models.dart';
+import 'platform/platform_env.dart';
 import 'streaming/providers/youtube_music_provider.dart';
 
 export 'podcast/podcast_playback_tracker.dart';
@@ -44,12 +45,8 @@ class PodcastStore extends ChangeNotifier {
   File? get _effectiveFile {
     if (_injectedFile != null) return _injectedFile;
     if (Platform.environment.containsKey('FLUTTER_TEST')) return null;
-    if (!Platform.isWindows) return null;
-    final localAppData = Platform.environment['LOCALAPPDATA'];
-    if (localAppData == null || localAppData.trim().isEmpty) return null;
-    return File(
-      '$localAppData${Platform.pathSeparator}LuminaAudio${Platform.pathSeparator}podcast_state.json',
-    );
+    if (!PlatformEnv.isDesktop) return null;
+    return PlatformEnv.appDataFile('podcast_state.json');
   }
 
   Map<String, PodcastEpisodeProgress> get progressMap =>

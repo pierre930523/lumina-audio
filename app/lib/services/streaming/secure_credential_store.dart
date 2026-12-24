@@ -5,6 +5,7 @@ import 'dart:io';
 import 'package:flutter/services.dart';
 
 import '../../models/streaming_models.dart';
+import '../platform/platform_env.dart';
 
 /// Encrypted persistent storage contract for streaming tokens and cookies.
 abstract class SecureCredentialStore {
@@ -41,12 +42,10 @@ class WindowsDpapiCredentialStore implements SecureCredentialStore {
   File get storageFile => _storageFile;
 
   static File defaultStorageFile() {
-    final localAppData = Platform.environment['LOCALAPPDATA'];
-    final baseDir = (localAppData != null && localAppData.trim().isNotEmpty)
-        ? localAppData.trim()
-        : Directory.systemTemp.path;
     final sep = Platform.pathSeparator;
-    return File('$baseDir${sep}LuminaAudio${sep}credentials.dpapi.json');
+    final dir = PlatformEnv.appDataDir() ??
+        '${Directory.systemTemp.path}${sep}LuminaAudio';
+    return File('$dir${sep}credentials.dpapi.json');
   }
 
   Future<T> _synchronized<T>(Future<T> Function() action) {

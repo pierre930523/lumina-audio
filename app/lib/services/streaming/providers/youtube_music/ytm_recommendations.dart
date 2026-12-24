@@ -104,8 +104,11 @@ extension _YtmRecommendations on YouTubeMusicProvider {
     int limit = 10,
     String? cursor,
     CancellationToken? cancel,
+    bool? preferAudioOnly,
   }) async {
     cancel?.throwIfCancelled();
+    final effectivePreferAudioOnly =
+        preferAudioOnly ?? _preferAudioOnlyProvider?.call() ?? true;
 
     String? videoId;
     final rawTrackId = seed.trackId.trim();
@@ -174,6 +177,7 @@ extension _YtmRecommendations on YouTubeMusicProvider {
         nextJson = await _fetchWatchNextRadio(
           videoId,
           continuation: cursor,
+          isAudioOnly: effectivePreferAudioOnly,
           cancel: cancel,
         );
       } on StreamingException catch (e) {
@@ -202,7 +206,7 @@ extension _YtmRecommendations on YouTubeMusicProvider {
               'context': _buildWebRemixContext(),
               'videoId': videoId,
               'playlistId': 'RDAMVM$videoId',
-              'isAudioOnly': true,
+              'isAudioOnly': effectivePreferAudioOnly,
               if (hasCont) 'continuation': trimmedCont,
             },
             cancel: cancel,
@@ -213,28 +217,80 @@ extension _YtmRecommendations on YouTubeMusicProvider {
         }
       }
 
-      final tracks = <TrackMetadata>[];
-      final seenIds = <String>{};
+      final typedCandidates = <({TrackMetadata track, String? musicVideoType})>[];
+      final seenIds = <String>{videoId};
+      final emittedIds = <String>{};
+      final seedCounterparts = <TrackInfo>[];
 
-      void addCandidateTracks(List<TrackInfo> parsed) {
-        for (final t in parsed) {
-          final clean = _ytmTryExtractCleanVideoId(t.id, filePath: t.filePath);
-          if (clean == null || clean == videoId) continue;
-          if (seenIds.add(clean)) {
-            tracks.add(
-              TrackMetadata.fromTrackInfo(t, providerIdOverride: kind),
-            );
-          }
+      final panelTracks = _parsePlaylistPanelTracksWithVideoType(
+        nextJson,
+        seedVideoId: videoId,
+        seenVideoIds: seenIds,
+        seedCounterpartTracks: seedCounterparts,
+        preferAudioOnly: effectivePreferAudioOnly,
+      );
+
+      final blockedSeedKeys = <String>{};
+      for (final cp in seedCounterparts) {
+        final normArtist = TrackMatcher.normalizeArtistForMatching(
+          TrackMatcher.extractPrimaryArtist(cp.artist),
+        );
+        final normTitle = TrackMatcher.normalizeTitleForMatching(
+          cp.title,
+          primaryArtist: cp.artist,
+        );
+        if (normArtist.isNotEmpty && normTitle.isNotEmpty) {
+          blockedSeedKeys.add('$normTitle::$normArtist');
         }
       }
 
-      addCandidateTracks(_parsePlaylistPanelTracks(nextJson));
-      addCandidateTracks(_parseTracksFromJson(nextJson));
+      bool isBlockedSeedCounterpart(TrackInfo t) {
+        if (blockedSeedKeys.isEmpty) return false;
+        final normArtist = TrackMatcher.normalizeArtistForMatching(
+          TrackMatcher.extractPrimaryArtist(t.artist),
+        );
+        final normTitle = TrackMatcher.normalizeTitleForMatching(
+          t.title,
+          primaryArtist: t.artist,
+        );
+        return normArtist.isNotEmpty &&
+            normTitle.isNotEmpty &&
+            blockedSeedKeys.contains('$normTitle::$normArtist');
+      }
 
-      final effectiveLimit = limit > 0 ? limit : tracks.length;
-      final limitedTracks = tracks.length > effectiveLimit
-          ? tracks.take(effectiveLimit).toList(growable: false)
-          : tracks;
+      for (final entry in panelTracks) {
+        final t = entry.track;
+        final clean = _ytmTryExtractCleanVideoId(t.id, filePath: t.filePath);
+        if (clean == null || clean == videoId || isBlockedSeedCounterpart(t)) {
+          continue;
+        }
+        if (emittedIds.add(clean)) {
+          typedCandidates.add((
+            track: TrackMetadata.fromTrackInfo(t, providerIdOverride: kind),
+            musicVideoType: entry.musicVideoType,
+          ));
+        }
+      }
+
+      for (final entry in _parseTracksFromJsonWithVideoType(nextJson)) {
+        final t = entry.track;
+        final clean = _ytmTryExtractCleanVideoId(t.id, filePath: t.filePath);
+        if (clean == null || clean == videoId || isBlockedSeedCounterpart(t)) {
+          continue;
+        }
+        if (seenIds.add(clean) && emittedIds.add(clean)) {
+          typedCandidates.add((
+            track: TrackMetadata.fromTrackInfo(t, providerIdOverride: kind),
+            musicVideoType: entry.musicVideoType,
+          ));
+        }
+      }
+
+      final limitedTracks = _rankRadioCandidatesByVideoType(
+        typedCandidates,
+        limit,
+        preferAudioOnly: effectivePreferAudioOnly,
+      );
       final nextCursor = _extractContinuationToken(nextJson);
 
       return RadioPage(

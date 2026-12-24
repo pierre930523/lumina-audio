@@ -6,6 +6,43 @@ bool _ffiIsLoopbackUrl(String? url) {
   return host == '127.0.0.1' || host == 'localhost' || host == '::1';
 }
 
+/// Returns ordered candidate filesystem paths for loading the native `core_ffi`
+/// shared library across Windows, macOS (`.app/Contents/Frameworks` + dev tree),
+/// and Linux.
+@visibleForTesting
+List<String> resolveFfiLibraryCandidates({
+  required String libName,
+  required String resolvedExecutable,
+  bool? isMacOSOverride,
+  String? pathSeparatorOverride,
+}) {
+  final sep = pathSeparatorOverride ?? Platform.pathSeparator;
+  final isMac = isMacOSOverride ?? Platform.isMacOS;
+  final exeDir = File(resolvedExecutable).parent;
+  final candidates = <String>[
+    '${exeDir.path}$sep$libName',
+    if (isMac) '${exeDir.parent.path}${sep}Frameworks$sep$libName',
+    libName,
+    '../target/debug/$libName',
+    '../target/release/$libName',
+    'target/debug/$libName',
+    'target/release/$libName',
+  ];
+
+  // Walk up from executable dir so `flutter run -d macos` finds
+  // `<repo>/target/debug/libcore_ffi.dylib` from `Contents/MacOS/`.
+  var dir = exeDir;
+  for (var i = 0; i < 12; i++) {
+    candidates.add('${dir.path}${sep}target${sep}debug$sep$libName');
+    candidates.add('${dir.path}${sep}target${sep}release$sep$libName');
+    final parent = dir.parent;
+    if (parent.path == dir.path) break;
+    dir = parent;
+  }
+
+  return candidates;
+}
+
 String _resolveFfiDatabasePath({
   String? databasePathOverride,
   String? localAppDataOverride,
@@ -24,13 +61,12 @@ String _resolveFfiDatabasePath({
     return legacyPath;
   }
 
-  final localAppData =
-      localAppDataOverride ?? Platform.environment['LOCALAPPDATA'];
-  if (localAppData == null || localAppData.isEmpty) {
+  final appDirPath =
+      PlatformEnv.appDataDir(localAppDataOverride: localAppDataOverride);
+  if (appDirPath == null || appDirPath.isEmpty) {
     return legacyPath;
   }
 
-  final appDirPath = '$localAppData${Platform.pathSeparator}LuminaAudio';
   final targetPath =
       '$appDirPath${Platform.pathSeparator}lumina_desktop_library.db';
   try {
@@ -77,10 +113,10 @@ String _resolveFfiL2CacheRootDir({
   if (isTest) {
     return '$tempRoot${Platform.pathSeparator}lumina_l2_cache';
   }
-  final localAppData =
-      localAppDataOverride ?? Platform.environment['LOCALAPPDATA'];
-  if (localAppData == null || localAppData.isEmpty) {
+  final appDirPath =
+      PlatformEnv.appDataDir(localAppDataOverride: localAppDataOverride);
+  if (appDirPath == null || appDirPath.isEmpty) {
     return '$tempRoot${Platform.pathSeparator}lumina_l2_cache';
   }
-  return '$localAppData${Platform.pathSeparator}LuminaAudio${Platform.pathSeparator}l2_cache';
+  return '$appDirPath${Platform.pathSeparator}l2_cache';
 }

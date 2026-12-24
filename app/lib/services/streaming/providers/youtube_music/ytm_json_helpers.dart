@@ -1,5 +1,32 @@
 part of '../youtube_music_provider.dart';
 
+const String _ytmMusicVideoTypeAtv = 'MUSIC_VIDEO_TYPE_ATV';
+const String _ytmMusicVideoTypeOmv = 'MUSIC_VIDEO_TYPE_OMV';
+const String _ytmMusicVideoTypeUgc = 'MUSIC_VIDEO_TYPE_UGC';
+
+typedef _YtmParsedTrack = ({TrackInfo track, String? musicVideoType});
+
+String? _extractMusicVideoType(dynamic node) {
+  if (node is! Map) return null;
+  final nav = node['navigationEndpoint'];
+  final watch = (nav is Map && nav['watchEndpoint'] is Map)
+      ? nav['watchEndpoint'] as Map
+      : (node['watchEndpoint'] is Map ? node['watchEndpoint'] as Map : null);
+  if (watch != null) {
+    final supported = watch['watchEndpointMusicSupportedConfigs'];
+    if (supported is Map) {
+      final config = supported['watchEndpointMusicConfig'];
+      if (config is Map) {
+        final videoType = config['musicVideoType']?.toString().trim();
+        if (videoType != null && videoType.isNotEmpty) return videoType;
+      }
+    }
+  }
+  final nestedConfig = _findFirstMapByKey(node, 'watchEndpointMusicConfig');
+  final nestedType = nestedConfig?['musicVideoType']?.toString().trim();
+  return (nestedType != null && nestedType.isNotEmpty) ? nestedType : null;
+}
+
 Map<String, dynamic>? _findFirstMapByKey(dynamic node, String key) {
   if (node is Map) {
     if (node.containsKey(key) && node[key] is Map) {

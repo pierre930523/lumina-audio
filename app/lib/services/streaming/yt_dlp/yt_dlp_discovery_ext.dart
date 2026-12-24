@@ -348,6 +348,14 @@ extension _YtDlpDiscoveryExt on YtDlpService {
     candidates.addAll(<String>[
       _joinPath(
         cwd,
+        'macos${Platform.pathSeparator}vendor${Platform.pathSeparator}bin${Platform.pathSeparator}${YtDlpService.licenseFileName}',
+      ),
+      _joinPath(
+        cwd,
+        'app${Platform.pathSeparator}macos${Platform.pathSeparator}vendor${Platform.pathSeparator}bin${Platform.pathSeparator}${YtDlpService.licenseFileName}',
+      ),
+      _joinPath(
+        cwd,
         'windows${Platform.pathSeparator}vendor${Platform.pathSeparator}bin${Platform.pathSeparator}${YtDlpService.licenseFileName}',
       ),
       _joinPath(
@@ -370,19 +378,9 @@ extension _YtDlpDiscoveryExt on YtDlpService {
     if (_injectedUserBinDir != null && _injectedUserBinDir.trim().isNotEmpty) {
       return _injectedUserBinDir.trim();
     }
-    final localAppData = Platform.environment['LOCALAPPDATA']?.trim();
-    if (localAppData != null && localAppData.isNotEmpty) {
-      return _joinPath(_joinPath(localAppData, 'LuminaAudio'), 'bin');
-    }
-    final userProfile = Platform.environment['USERPROFILE']?.trim();
-    if (userProfile != null && userProfile.isNotEmpty) {
-      return _joinPath(
-        _joinPath(
-          _joinPath(_joinPath(userProfile, 'AppData'), 'Local'),
-          'LuminaAudio',
-        ),
-        'bin',
-      );
+    final appData = PlatformEnv.appDataDir();
+    if (appData != null && appData.isNotEmpty) {
+      return _joinPath(appData, 'bin');
     }
     return _joinPath(Directory.systemTemp.path, 'LuminaAudio_bin');
   }
@@ -398,7 +396,26 @@ extension _YtDlpDiscoveryExt on YtDlpService {
     if (_dirHasBundledRuntime(exeBin)) {
       return exeBin;
     }
-    for (var i = 0; i < 6; i++) {
+    if (Platform.isMacOS) {
+      final macResourcesBin = _joinPath(
+        _joinPath(dir.parent.path, 'Resources'),
+        'bin',
+      );
+      if (_dirHasBundledRuntime(macResourcesBin)) {
+        return macResourcesBin;
+      }
+    }
+    final maxDepth = Platform.isMacOS ? 12 : 6;
+    for (var i = 0; i < maxDepth; i++) {
+      if (Platform.isMacOS) {
+        final macVendorBin = _joinPath(
+          dir.path,
+          'macos${Platform.pathSeparator}vendor${Platform.pathSeparator}bin',
+        );
+        if (_dirHasBundledRuntime(macVendorBin)) {
+          return macVendorBin;
+        }
+      }
       final vendorBin = _joinPath(
         dir.path,
         'windows${Platform.pathSeparator}vendor${Platform.pathSeparator}bin',

@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../models/audio_format.dart';
 import '../models/playback_state.dart';
+import 'platform/platform_env.dart';
 
 /// 自訂來源種類：有聲書 / Podcast / 廣播電台。
 class MediaSourceKind {
@@ -84,10 +85,8 @@ class MediaSourcesController extends ChangeNotifier {
   bool get _skipIo => Platform.environment.containsKey('FLUTTER_TEST');
 
   File _file() {
-    final base = Platform.environment['LOCALAPPDATA'];
-    final dir = (base != null && base.isNotEmpty)
-        ? '$base${Platform.pathSeparator}LuminaAudio'
-        : '${Directory.systemTemp.path}${Platform.pathSeparator}LuminaAudio';
+    final dir = PlatformEnv.appDataDir() ??
+        '${Directory.systemTemp.path}${Platform.pathSeparator}LuminaAudio';
     return File('$dir${Platform.pathSeparator}media_sources.json');
   }
 

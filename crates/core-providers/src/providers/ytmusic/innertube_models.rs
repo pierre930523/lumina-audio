@@ -1,5 +1,21 @@
 use serde_json::{Map, Value};
 
+pub(super) const MUSIC_VIDEO_TYPE_ATV: &str = "MUSIC_VIDEO_TYPE_ATV";
+
+pub(super) fn extract_music_video_type(item: &Map<String, Value>) -> Option<&str> {
+    let watch = item
+        .get("navigationEndpoint")
+        .and_then(|n| n.get("watchEndpoint"))
+        .or_else(|| item.get("watchEndpoint"));
+    watch?
+        .get("watchEndpointMusicSupportedConfigs")?
+        .get("watchEndpointMusicConfig")?
+        .get("musicVideoType")?
+        .as_str()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+}
+
 pub(super) fn collect_objects_by_key<'a>(
     node: &'a Value,
     key: &str,

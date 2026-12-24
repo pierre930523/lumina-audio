@@ -297,7 +297,7 @@ class AppearanceAndScalePanel extends StatelessWidget {
             glass,
             tileKey: const Key('switch_restore_scale_startup'),
             title: '啟動時恢復縮放比例',
-            subtitle: '下次開啟 Lumina Audio 時自動套用目前介面縮放設定',
+            subtitle: '下次開啟 Ovelo 時自動套用目前介面縮放設定',
             value: scaleController.restoreOnStartup,
             onChanged: scaleController.setRestoreOnStartup,
           ),

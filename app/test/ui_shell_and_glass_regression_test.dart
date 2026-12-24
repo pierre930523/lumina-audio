@@ -165,7 +165,7 @@ void main() {
         expect(
           find.descendant(
             of: sidebarFinder,
-            matching: find.text('Lumina Audio'),
+            matching: find.text('Ovelo'),
           ),
           findsOneWidget,
         );

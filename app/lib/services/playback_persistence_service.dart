@@ -8,6 +8,7 @@ import '../models/audio_format.dart';
 import '../models/playback_state.dart';
 import '../models/streaming_models.dart';
 import 'audio_service.dart';
+import 'platform/platform_env.dart';
 
 part 'playback_persistence/playback_persistence_restore.dart';
 
@@ -87,15 +88,10 @@ class PlaybackPersistenceService {
     if (prefsFileOverride != null) return prefsFileOverride;
     if (Platform.environment.containsKey('FLUTTER_TEST')) return null;
 
-    final localAppData = Platform.environment['LOCALAPPDATA'];
-    if (localAppData != null && localAppData.isNotEmpty) {
-      return File(
-        '$localAppData${Platform.pathSeparator}LuminaAudio${Platform.pathSeparator}playback_state.json',
-      );
-    }
-    return File(
-      '${Directory.systemTemp.path}${Platform.pathSeparator}lumina_playback_state.json',
-    );
+    return PlatformEnv.appDataFile('playback_state.json') ??
+        File(
+          '${Directory.systemTemp.path}${Platform.pathSeparator}lumina_playback_state.json',
+        );
   }
 
   Map<String, dynamic> buildSnapshot({

@@ -35,6 +35,7 @@ impl AudioDeviceManager {
         trimmed
             .strip_prefix("wasapi-shared::")
             .or_else(|| trimmed.strip_prefix("wasapi-excl::"))
+            .or_else(|| trimmed.strip_prefix("coreaudio::"))
             .unwrap_or(trimmed)
     }
 
@@ -298,10 +299,11 @@ impl AudioDeviceManager {
         #[cfg(target_os = "macos")]
         {
             for ca in crate::backend::coreaudio::enumerate_coreaudio_devices() {
+                let is_os_default = ca.is_default;
                 devices.push((
                     ca,
                     DeviceExtraMeta {
-                        is_os_default: false,
+                        is_os_default,
                         is_hdmi: false,
                         hardware_supports_exclusive: true,
                         buffer_size_supported: true,

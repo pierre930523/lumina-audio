@@ -158,12 +158,20 @@ extension _YtmCatalog on YouTubeMusicProvider {
               forceRefresh: forceRefresh,
               cancel: cancel,
             );
-            mergePayload(nextJson);
-            for (final t in _parsePlaylistPanelTracks(nextJson)) {
+            final panelSeenVideoIds = <String>{seedVideoId};
+            for (final t in _parsePlaylistPanelTracks(
+              nextJson,
+              seedVideoId: seedVideoId,
+              seenVideoIds: panelSeenVideoIds,
+            )) {
               if (seenTrackIds.add(t.id)) {
                 tracks.add(t);
               }
             }
+            for (final vid in panelSeenVideoIds) {
+              seenTrackIds.add('ytm:$vid');
+            }
+            mergePayload(nextJson);
           } on StreamingException catch (e) {
             if (e.isTokenExpired ||
                 e.isCancelled ||

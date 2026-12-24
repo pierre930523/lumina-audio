@@ -229,6 +229,9 @@ class AppServiceBootstrapper {
     if (ownsRecommendationSettings) {
       unawaited(resolvedRecommendationSettings.load());
     }
+    resolvedStreamingManager.youTubeMusicProvider?.setPreferAudioOnlyProvider(
+      () => resolvedRecommendationSettings.preferAudioOnlyYtm,
+    );
     final aiMusicFilterService = AiMusicFilterService(
       settings: resolvedRecommendationSettings,
     );

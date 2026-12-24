@@ -19,13 +19,13 @@ extension _HomeWindowTray on _HomeScreenState {
     final isPlaying = state.status == PlaybackStatus.playing;
     if (_isTrayIdleState(state) || track == null) {
       return (
-        tooltip: 'Lumina Audio — 待機中',
-        nowPlayingLabel: 'Lumina Audio — 待機中',
+        tooltip: 'Ovelo — 待機中',
+        nowPlayingLabel: 'Ovelo — 待機中',
         isPlaying: false,
       );
     }
     return (
-      tooltip: 'Lumina Audio — ${track.title} - ${track.artist}',
+      tooltip: 'Ovelo — ${track.title} - ${track.artist}',
       nowPlayingLabel: '正在播放：${track.title} - ${track.artist}',
       isPlaying: isPlaying,
     );

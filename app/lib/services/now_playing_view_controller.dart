@@ -4,6 +4,8 @@ import 'dart:io';
 
 import 'package:material_ui/material_ui.dart';
 
+import 'platform/platform_env.dart';
+
 /// Display modes supported by the immersive Now Playing overlay.
 enum NowPlayingViewMode { split, lyrics, cover }
 
@@ -61,15 +63,10 @@ class NowPlayingViewController extends ChangeNotifier {
     if (Platform.environment.containsKey('FLUTTER_TEST')) {
       return null;
     }
-    final localAppData = Platform.environment['LOCALAPPDATA'];
-    if (localAppData != null && localAppData.isNotEmpty) {
-      return File(
-        '$localAppData${Platform.pathSeparator}LuminaAudio${Platform.pathSeparator}now_playing_view_prefs.json',
-      );
-    }
-    return File(
-      '${Directory.systemTemp.path}${Platform.pathSeparator}lumina_now_playing_view_prefs.json',
-    );
+    return PlatformEnv.appDataFile('now_playing_view_prefs.json') ??
+        File(
+          '${Directory.systemTemp.path}${Platform.pathSeparator}lumina_now_playing_view_prefs.json',
+        );
   }
 
   /// Loads persisted view mode and lyrics font scale from disk, keeping

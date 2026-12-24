@@ -15,7 +15,7 @@ namespace {
 const UINT WM_TASKBARCREATED = RegisterWindowMessageW(L"TaskbarCreated");
 const UINT WM_LUMINA_WAKEUP = RegisterWindowMessageW(L"LUMINA_AUDIO_WAKEUP");
 constexpr wchar_t kDefaultNowPlayingLabel[] =
-    L"Lumina Audio \u2014 \u5F85\u6A5F\u4E2D";
+    L"Ovelo \u2014 \u5F85\u6A5F\u4E2D";
 
 std::wstring Utf8ToUtf16(const std::string& utf8) {
   if (utf8.empty()) {
@@ -1064,7 +1064,7 @@ void FlutterWindow::InitTray() {
   tray_nid_.uCallbackMessage = kTrayCallbackMessage;
   tray_nid_.hIcon = tray_icon_;
   CopyTrayTooltip(tray_nid_.szTip,
-                  tray_tooltip_.empty() ? L"Lumina Audio" : tray_tooltip_);
+                  tray_tooltip_.empty() ? L"Ovelo" : tray_tooltip_);
 
   if (tray_active_) {
     if (!Shell_NotifyIconW(NIM_MODIFY, &tray_nid_)) {
@@ -1098,7 +1098,7 @@ void FlutterWindow::UpdateTray(const std::string& tooltip_utf8,
   if (tray_active_) {
     tray_nid_.uFlags = NIF_TIP;
     CopyTrayTooltip(tray_nid_.szTip,
-                    tray_tooltip_.empty() ? L"Lumina Audio" : tray_tooltip_);
+                    tray_tooltip_.empty() ? L"Ovelo" : tray_tooltip_);
     if (!Shell_NotifyIconW(NIM_MODIFY, &tray_nid_)) {
       tray_nid_.uFlags = NIF_MESSAGE | NIF_ICON | NIF_TIP;
       Shell_NotifyIconW(NIM_ADD, &tray_nid_);
@@ -1157,14 +1157,14 @@ void FlutterWindow::ShowTrayContextMenu(HWND hwnd) {
               status_label.c_str());
   AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
   AppendMenuW(menu, MF_STRING, kTrayMenuShow,
-              L"\u986F\u793A Lumina Audio");
+              L"\u986F\u793A Ovelo");
   AppendMenuW(menu, MF_STRING, kTrayMenuPlayPause,
               tray_is_playing_ ? L"\u66AB\u505C" : L"\u64AD\u653E");
   AppendMenuW(menu, MF_STRING, kTrayMenuPrev, L"\u4E0A\u4E00\u9996");
   AppendMenuW(menu, MF_STRING, kTrayMenuNext, L"\u4E0B\u4E00\u9996");
   AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
   AppendMenuW(menu, MF_STRING, kTrayMenuQuit,
-              L"\u5B8C\u5168\u7D50\u675F Lumina Audio");
+              L"\u5B8C\u5168\u7D50\u675F Ovelo");
 
   SetForegroundWindow(hwnd);
   POINT pt{};

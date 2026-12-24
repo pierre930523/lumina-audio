@@ -213,7 +213,7 @@ class DesktopWindowController {
     if (isSupportedOverride != null) return isSupportedOverride!;
     if (kIsWeb) return false;
     if (Platform.environment.containsKey('FLUTTER_TEST')) return false;
-    return Platform.isWindows;
+    return Platform.isWindows || Platform.isMacOS;
   }
 
   Future<void> minimize() async {
@@ -417,8 +417,8 @@ class DesktopWindowController {
   }
 
   Future<void> initTray({
-    String tooltip = 'Lumina Audio',
-    String nowPlayingLabel = 'Lumina Audio — 待機中',
+    String tooltip = 'Ovelo',
+    String nowPlayingLabel = 'Ovelo — 待機中',
     bool isPlaying = false,
   }) =>
       _initTrayImpl(

@@ -7,6 +7,10 @@ pub(super) type AudioObjectPropertySelector = u32;
 pub(super) type AudioObjectPropertyScope = u32;
 pub(super) type AudioObjectPropertyElement = u32;
 pub(super) type AudioDeviceIOProcID = *mut c_void;
+pub(super) type CFStringRef = *const c_void;
+pub(super) type CFTypeRef = *const c_void;
+
+pub(super) const K_CF_STRING_ENCODING_UTF8: u32 = 0x0800_0100;
 
 pub(super) const K_AUDIO_OBJECT_SYSTEM_OBJECT: AudioObjectID = 1;
 pub(super) const K_AUDIO_OBJECT_PROPERTY_SCOPE_GLOBAL: AudioObjectPropertyScope = 0x676c_6f62; // 'glob'
@@ -23,6 +27,8 @@ pub(super) const K_AUDIO_DEVICE_PROPERTY_AVAILABLE_NOMINAL_SAMPLE_RATES:
     AudioObjectPropertySelector = 0x6e73_7223; // 'nsr#'
 pub(super) const K_AUDIO_DEVICE_PROPERTY_BUFFER_FRAME_SIZE: AudioObjectPropertySelector =
     0x6673_697a; // 'fsiz'
+pub(super) const K_AUDIO_OBJECT_PROPERTY_NAME: AudioObjectPropertySelector = 0x6c6e_616d; // 'lnam'
+pub(super) const K_AUDIO_DEVICE_PROPERTY_STREAMS: AudioObjectPropertySelector = 0x7374_6d23; // 'stm#'
 
 #[repr(C)]
 #[derive(Clone, Copy)]
@@ -111,6 +117,18 @@ unsafe extern "C" {
         in_device: AudioDeviceID,
         in_proc_id: AudioDeviceIOProcID,
     ) -> OSStatus;
+}
+
+#[link(name = "CoreFoundation", kind = "framework")]
+unsafe extern "C" {
+    pub(super) fn CFStringGetCString(
+        the_string: CFStringRef,
+        buffer: *mut std::ffi::c_char,
+        buffer_size: isize,
+        encoding: u32,
+    ) -> bool;
+
+    pub(super) fn CFRelease(cf: CFTypeRef);
 }
 
 unsafe extern "C" {

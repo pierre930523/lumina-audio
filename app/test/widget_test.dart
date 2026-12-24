@@ -22,7 +22,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('Lumina Audio'), findsOneWidget);
+    expect(find.text('Ovelo'), findsOneWidget);
     expect(find.byKey(const Key('capsule_track_title')), findsOneWidget);
     expect(find.byKey(const Key('capsule_track_artist')), findsOneWidget);
     expect(find.text('Time'), findsWidgets);

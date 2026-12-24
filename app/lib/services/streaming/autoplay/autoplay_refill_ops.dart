@@ -1,6 +1,44 @@
 part of '../autoplay_controller.dart';
 
 extension _AutoplayRefillOps on AutoplayController {
+  void _onSettingsChangedImpl() {
+    if (_disposed || settings == null) return;
+    final nextPreferAudioOnly = settings!.preferAudioOnlyYtm;
+    if (nextPreferAudioOnly != _preferAudioOnlyYtm) {
+      _preferAudioOnlyYtm = nextPreferAudioOnly;
+      _radioCursors.removeWhere((k, _) => k.startsWith('youtube_music:'));
+    }
+    final next = settings!.autoplayEnabled;
+    if (next != _enabled) {
+      setEnabled(next);
+    }
+  }
+
+  Future<RadioPage> _fetchRadioPage(
+    RecommendationProvider provider,
+    TrackMetadata seed, {
+    required int limit,
+    String? cursor,
+    required CancellationToken cancel,
+  }) {
+    final preferAudioOnlyYtm = settings?.preferAudioOnlyYtm ?? true;
+    if (provider is YouTubeMusicProvider) {
+      return provider.getTrackRadio(
+        seed,
+        limit: limit,
+        cursor: cursor,
+        cancel: cancel,
+        preferAudioOnly: preferAudioOnlyYtm,
+      );
+    }
+    return provider.getTrackRadio(
+      seed,
+      limit: limit,
+      cursor: cursor,
+      cancel: cancel,
+    );
+  }
+
   List<RecommendationProvider> get _effectiveExternalProviders =>
       externalProvidersProvider?.call() ?? _externalProviders;
 
@@ -147,7 +185,8 @@ extension _AutoplayRefillOps on AutoplayController {
         if (isStale()) return;
         final cursor = _radioCursors[seedKey];
         try {
-          final page = await seedProvider.getTrackRadio(
+          final page = await _fetchRadioPage(
+            seedProvider,
             seed,
             limit: needed + 4,
             cursor: cursor,
@@ -235,7 +274,8 @@ extension _AutoplayRefillOps on AutoplayController {
         if (ytm != null && ytm.capabilities.supportsTrackRadio) {
           final ytmKey = 'youtube_music:$seedKey';
           try {
-            final page = await ytm.getTrackRadio(
+            final page = await _fetchRadioPage(
+              ytm,
               seed,
               limit: needed + 4,
               cursor: _radioCursors[ytmKey],

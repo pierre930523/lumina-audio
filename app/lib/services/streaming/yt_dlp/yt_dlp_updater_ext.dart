@@ -68,7 +68,7 @@ extension _YtDlpUpdaterExt on YtDlpService {
         final sumsBody = await _fetchText(client, release.sha256SumsUrl!);
         expectedSha256 = YtDlpService.parseSha256ForAsset(
           sumsBody,
-          YtDlpService.ytDlpBinaryName,
+          YtDlpService.ytDlpReleaseAssetName,
         );
       }
       expectedSha256 ??= release.assetSha256Digest;
@@ -81,6 +81,10 @@ extension _YtDlpUpdaterExt on YtDlpService {
             'SHA256 校驗失敗（預期 ${expectedSha256.substring(0, 12)}...，實際 ${actualHex.substring(0, 12)}...）',
           );
         }
+      }
+
+      if (!Platform.isWindows) {
+        await Process.run('chmod', <String>['+x', tmpPath]);
       }
 
       // Verify downloaded executable runs `--version` cleanly before activating.
@@ -168,7 +172,7 @@ extension _YtDlpUpdaterExt on YtDlpService {
       final uri = Uri.tryParse(downloadRaw);
       if (uri == null) continue;
 
-      if (name == YtDlpService.ytDlpBinaryName) {
+      if (name == YtDlpService.ytDlpReleaseAssetName) {
         binaryUrl = uri;
         final rawDigest = (item['digest'] as String?)?.trim();
         if (rawDigest != null && rawDigest.toLowerCase().startsWith('sha256:')) {

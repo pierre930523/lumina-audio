@@ -27,6 +27,7 @@ part 'youtube_music/ytm_innertube_audio.dart';
 part 'youtube_music/ytm_innertube_client.dart';
 part 'youtube_music/ytm_json_helpers.dart';
 part 'youtube_music/ytm_music_parsers.dart';
+part 'youtube_music/ytm_panel_parser.dart';
 part 'youtube_music/ytm_podcasts_api.dart';
 part 'youtube_music/ytm_podcasts_episode_parser.dart';
 part 'youtube_music/ytm_podcasts_show_parser.dart';
@@ -61,6 +62,7 @@ class YouTubeMusicProvider extends BaseStreamingProvider
   final YtDlpService _ytDlpService;
   late final YtmResidentResolver _residentResolver;
   final bool _ownsResidentResolver;
+  bool Function()? _preferAudioOnlyProvider;
 
   String _authMode = 'cookie';
   String? _cookie;
@@ -89,6 +91,7 @@ class YouTubeMusicProvider extends BaseStreamingProvider
     PotProvider? potProvider,
     bool ownsPotProvider = false,
     VoidCallback? onHttp2Warmup,
+    this._preferAudioOnlyProvider,
   }) : _ytDlpService = ytDlpService ?? YtDlpService.instance,
        _ownsResidentResolver = residentResolver == null,
        super(
@@ -183,6 +186,10 @@ class YouTubeMusicProvider extends BaseStreamingProvider
 
   @override
   bool get supportsGuestMode => true;
+
+  void setPreferAudioOnlyProvider(bool Function()? provider) {
+    _preferAudioOnlyProvider = provider;
+  }
 
   @visibleForTesting
   String? get visitorData => _visitorData;
@@ -350,7 +357,14 @@ class YouTubeMusicProvider extends BaseStreamingProvider
     int limit = 10,
     String? cursor,
     CancellationToken? cancel,
-  }) => _getTrackRadioImpl(seed, limit: limit, cursor: cursor, cancel: cancel);
+    bool? preferAudioOnly,
+  }) => _getTrackRadioImpl(
+    seed,
+    limit: limit,
+    cursor: cursor,
+    cancel: cancel,
+    preferAudioOnly: preferAudioOnly,
+  );
 
   @override
   Future<List<FeedSection>> getPersonalizedFeed({CancellationToken? cancel}) =>

@@ -1,188 +1,6 @@
 part of '../youtube_music_provider.dart';
 
-final RegExp _ytmYearSegmentRegex = RegExp(r'^\d{4}$');
-final RegExp _ytmViewPlayCountRegex = RegExp(
-  r'^(?:(?:no|\d[\d,.]*(?:\s*[KMBkmb萬億万억])?)\s*(?:views?|plays?|watching|listens?|次觀看|次播放|次观看|次收聽|回視聴|回再生)|(?:觀看次數|播放次數|观看次数|播放次数)\s*[:：]?\s*[\d,.]+\s*[KMBkmb萬億万억]?\s*(?:次)?)$',
-  caseSensitive: false,
-);
-final RegExp _ytmRelativeTimeRegex = RegExp(
-  r'^(?:\d+\s+(?:second|minute|hour|day|week|month|year)s?\s+ago|\d+\s*(?:秒|分鐘|小時|天|週|個月|年)前)$',
-  caseSensitive: false,
-);
-
 extension _YtmMusicParsers on YouTubeMusicProvider {
-  ({String artist, String album}) _parsePlaylistPanelByline(
-    Map<String, dynamic> item,
-  ) {
-    final longObj = item['longBylineText'];
-    final shortObj = item['shortBylineText'];
-    final longRaw = _extractInnerTubeText(longObj)?.trim() ?? '';
-    final primaryObj = longRaw.isNotEmpty ? longObj : shortObj;
-
-    final segments = <({String text, bool isArtist, bool isAlbum})>[];
-    if (primaryObj is Map && primaryObj['runs'] is List) {
-      final buf = StringBuffer();
-      var isArtist = false;
-      var isAlbum = false;
-
-      void flushSegment() {
-        final text = buf.toString().trim();
-        buf.clear();
-        if (text.isNotEmpty) {
-          segments.add((text: text, isArtist: isArtist, isAlbum: isAlbum));
-        }
-        isArtist = false;
-        isAlbum = false;
-      }
-
-      for (final rawRun in primaryObj['runs'] as List) {
-        if (rawRun is! Map) continue;
-        final run = Map<String, dynamic>.from(rawRun);
-        final rawText = run['text']?.toString() ?? '';
-        if (rawText.isEmpty) continue;
-        final pageType = _extractPageType(run);
-        final browseId = _extractBrowseId(run['navigationEndpoint'])?.trim();
-        final runIsArtist =
-            pageType == 'MUSIC_PAGE_TYPE_ARTIST' ||
-            pageType == 'MUSIC_PAGE_TYPE_USER_CHANNEL';
-        final runIsAlbum =
-            pageType == 'MUSIC_PAGE_TYPE_ALBUM' ||
-            (browseId != null && browseId.startsWith('MPREb_'));
-
-        if (rawText.contains('•') || rawText.contains('·')) {
-          final parts = rawText.split(RegExp(r'[•·]'));
-          for (var i = 0; i < parts.length; i++) {
-            final part = parts[i];
-            if (part.trim().isNotEmpty) {
-              buf.write(part);
-              if (parts.length == 1) {
-                isArtist = isArtist || runIsArtist;
-                isAlbum = isAlbum || runIsAlbum;
-              }
-            }
-            if (i < parts.length - 1) {
-              flushSegment();
-            }
-          }
-        } else {
-          buf.write(rawText);
-          isArtist = isArtist || runIsArtist;
-          isAlbum = isAlbum || runIsAlbum;
-        }
-      }
-      flushSegment();
-    } else {
-      final rawText = _extractInnerTubeText(primaryObj)?.trim() ?? '';
-      if (rawText.isNotEmpty) {
-        for (final part in rawText.split(RegExp(r'\s*[•·]\s*'))) {
-          final trimmed = part.trim();
-          if (trimmed.isNotEmpty) {
-            segments.add((text: trimmed, isArtist: false, isAlbum: false));
-          }
-        }
-      }
-    }
-
-    if (segments.isEmpty) {
-      return (artist: '未知藝術家', album: 'YouTube Music Radio');
-    }
-
-    var artistIndex = segments.indexWhere((s) => s.isArtist);
-    if (artistIndex < 0) {
-      artistIndex = 0;
-    }
-    final artist = segments[artistIndex].text;
-
-    String? album;
-    final taggedAlbumIndex = segments.indexWhere(
-      (s) => s.isAlbum && !s.isArtist,
-    );
-    if (taggedAlbumIndex >= 0 && taggedAlbumIndex != artistIndex) {
-      album = segments[taggedAlbumIndex].text;
-    } else {
-      bool isMetadataNoise(String text) {
-        if (text.toLowerCase() == artist.toLowerCase()) return true;
-        if (_looksLikeDuration(text)) return true;
-        if (_ytmYearSegmentRegex.hasMatch(text)) return true;
-        if (_ytmViewPlayCountRegex.hasMatch(text)) return true;
-        if (_ytmRelativeTimeRegex.hasMatch(text)) return true;
-        return false;
-      }
-
-      for (var i = artistIndex + 1; i < segments.length; i++) {
-        final seg = segments[i];
-        if (seg.isArtist) continue;
-        if (!isMetadataNoise(seg.text)) {
-          album = seg.text;
-          break;
-        }
-      }
-    }
-
-    return (
-      artist: artist.isNotEmpty ? artist : '未知藝術家',
-      album: (album != null && album.isNotEmpty)
-          ? album
-          : 'YouTube Music Radio',
-    );
-  }
-
-  List<TrackInfo> _parsePlaylistPanelTracks(
-    Map<String, dynamic> root, {
-    String? fallbackCoverUrl,
-  }) {
-    final resolvedFallback =
-        BaseStreamingProvider.upgradeCoverUrl(
-          fallbackCoverUrl,
-          targetSize: 1200,
-        ) ??
-        _extractRootFallbackThumbnail(root);
-    final items = _collectMapsByKey(root, 'playlistPanelVideoRenderer');
-    final tracks = <TrackInfo>[];
-    final seenIds = <String>{};
-    for (final item in items) {
-      final videoId = item['videoId']?.toString().trim() ?? '';
-      if (videoId.isEmpty) continue;
-      final trackId = 'ytm:$videoId';
-      if (!seenIds.add(trackId)) continue;
-      final rawTitle = _extractInnerTubeText(item['title'])?.trim();
-      final title = (rawTitle != null && rawTitle.isNotEmpty)
-          ? rawTitle
-          : '未命名曲目';
-      final byline = _parsePlaylistPanelByline(item);
-      final lengthText = _extractInnerTubeText(item['lengthText']) ?? '';
-      final duration = _looksLikeDuration(lengthText)
-          ? _parseDuration(lengthText)
-          : Duration.zero;
-      final coverUrl = _extractThumbnailUrl(item['thumbnail']) ??
-          _extractThumbnailUrl(item['thumbnailRenderer']) ??
-          resolvedFallback ??
-          upgradeStreamingCoverUrl(
-            'https://i.ytimg.com/vi/$videoId/hqdefault.jpg',
-            targetSize: 1200,
-          );
-      tracks.add(
-        TrackInfo(
-          id: trackId,
-          title: title,
-          artist: byline.artist,
-          album: byline.album,
-          duration: duration,
-          albumArtUrl: coverUrl,
-          coverUrl: coverUrl,
-          format: const AudioFormat(
-            codec: AudioCodec.opus,
-            sampleRateHz: 48000,
-            bitDepth: 16,
-            channels: 2,
-          ),
-          providerName: 'YouTube Music',
-        ),
-      );
-    }
-    return tracks;
-  }
-
   String _extractVideoId(TrackInfo track) =>
       _ytmExtractCleanVideoId(track.id, filePath: track.filePath);
 
@@ -200,6 +18,16 @@ extension _YtmMusicParsers on YouTubeMusicProvider {
     Map<String, dynamic> root, {
     String? fallbackCoverUrl,
   }) {
+    return _parseTracksFromJsonWithVideoType(
+      root,
+      fallbackCoverUrl: fallbackCoverUrl,
+    ).map((e) => e.track).toList(growable: false);
+  }
+
+  List<_YtmParsedTrack> _parseTracksFromJsonWithVideoType(
+    Map<String, dynamic> root, {
+    String? fallbackCoverUrl,
+  }) {
     final resolvedFallback =
         BaseStreamingProvider.upgradeCoverUrl(
           fallbackCoverUrl,
@@ -207,7 +35,7 @@ extension _YtmMusicParsers on YouTubeMusicProvider {
         ) ??
         _extractRootFallbackThumbnail(root);
     final items = _collectMapsByKey(root, 'musicResponsiveListItemRenderer');
-    final tracks = <TrackInfo>[];
+    final tracks = <_YtmParsedTrack>[];
     final seenIds = <String>{};
 
     for (final item in items) {
@@ -261,8 +89,8 @@ extension _YtmMusicParsers on YouTubeMusicProvider {
           _extractThumbnailUrl(item['thumbnailRenderer']) ??
           resolvedFallback;
 
-      tracks.add(
-        TrackInfo(
+      tracks.add((
+        track: TrackInfo(
           id: trackId,
           title: title,
           artist: artist,
@@ -278,7 +106,8 @@ extension _YtmMusicParsers on YouTubeMusicProvider {
           ),
           providerName: 'YouTube Music',
         ),
-      );
+        musicVideoType: _extractMusicVideoType(item),
+      ));
     }
 
     return tracks;

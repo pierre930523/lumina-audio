@@ -22,7 +22,7 @@ class AboutSettingsPanel extends StatelessWidget {
       panelKey: const Key('about_settings_panel'),
       maxWidth: 780,
       child: SettingsGroupCard(
-        title: '關於 Lumina Audio',
+        title: '關於 Ovelo',
         children: [
           const SettingsInfoRow(
             label: '應用程式版本',

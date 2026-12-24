@@ -28,6 +28,7 @@ import 'playback/ffi_playback_backend.dart';
 import 'playback/playback_backend.dart' as proto_backend;
 import 'playback/playback_controller.dart';
 import 'playback_persistence_service.dart';
+import 'platform/platform_env.dart';
 import 'platform_asset_opener.dart';
 import 'server_audio_service.dart';
 import 'streaming/auth_manager.dart';

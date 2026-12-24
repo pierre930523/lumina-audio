@@ -203,7 +203,7 @@ class _LuminaAppState extends State<LuminaApp> with WidgetsBindingObserver {
       builder: (context, _) {
         final scale = _scaleController.scale;
         return MaterialApp(
-          title: 'Lumina Audio',
+          title: 'Ovelo',
           debugShowCheckedModeBanner: false,
           scrollBehavior: const LuminaDesktopScrollBehavior(),
           theme: LuminaTokens.buildLightTheme(),

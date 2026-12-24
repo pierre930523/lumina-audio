@@ -485,3 +485,156 @@ async fn build_yt_dlp_spec_prefers_slim_zipapp_and_quickjs_with_fallbacks() {
             .contains("js=none")
     );
 }
+
+fn panel_video(vid: &str, title: &str, music_video_type: Option<&str>) -> Value {
+    let mut obj = json!({
+        "videoId": vid,
+        "title": { "simpleText": title },
+        "longBylineText": { "runs": [{ "text": "Test Artist • Test Album" }] },
+        "lengthText": { "simpleText": "3:30" }
+    });
+    if let Some(mvt) = music_video_type {
+        obj["navigationEndpoint"] = json!({
+            "watchEndpoint": {
+                "videoId": vid,
+                "watchEndpointMusicSupportedConfigs": {
+                    "watchEndpointMusicConfig": { "musicVideoType": mvt }
+                }
+            }
+        });
+    }
+    json!({ "playlistPanelVideoRenderer": obj })
+}
+
+fn panel_wrapper(primary: Value, counterparts: Vec<Value>) -> Value {
+    json!({
+        "playlistPanelVideoWrapperRenderer": {
+            "primaryRenderer": primary,
+            "counterpart": counterparts
+                .into_iter()
+                .map(|c| json!({ "counterpartRenderer": c }))
+                .collect::<Vec<_>>()
+        }
+    })
+}
+
+fn responsive_alias_item(vid: &str, title: &str) -> Value {
+    json!({
+        "musicResponsiveListItemRenderer": {
+            "playlistItemData": { "videoId": vid },
+            "flexColumns": [
+                { "musicResponsiveListItemFlexColumnRenderer": { "text": { "simpleText": title } } },
+                { "musicResponsiveListItemFlexColumnRenderer": { "text": { "simpleText": "Test Artist • 3:30" } } }
+            ]
+        }
+    })
+}
+
+#[tokio::test]
+async fn up_next_and_playlist_dedup_omv_atv_wrappers_and_skip_seed_aliases() {
+    let transport = Arc::new(MockHttpTransport::new());
+
+    transport
+        .register_method_fn("POST", "youtubei/v1/next", |_| {
+            Ok(HttpResponse::ok_json(
+                json!({
+                    "contents": {
+                        "playlistPanelRenderer": {
+                            "contents": [
+                                // Seed MV in primary + ATV counterpart -> entire wrapper skipped.
+                                panel_wrapper(
+                                    panel_video("seedMV00001", "Seed MV", Some("MUSIC_VIDEO_TYPE_OMV")),
+                                    vec![panel_video("seedATV0001", "Seed ATV", Some("MUSIC_VIDEO_TYPE_ATV"))],
+                                ),
+                                // ATV primary + seed MV counterpart -> entire wrapper skipped.
+                                panel_wrapper(
+                                    panel_video("seedATV0002", "Seed ATV Alt", Some("MUSIC_VIDEO_TYPE_ATV")),
+                                    vec![panel_video("seedMV00001", "Seed MV Again", Some("MUSIC_VIDEO_TYPE_OMV"))],
+                                ),
+                                // OMV primary + ATV counterpart -> prefer ATV.
+                                panel_wrapper(
+                                    panel_video("omvFirst001", "Song 1 MV", Some("MUSIC_VIDEO_TYPE_OMV")),
+                                    vec![panel_video("atvSecond01", "Song 1 ATV", Some("MUSIC_VIDEO_TYPE_ATV"))],
+                                ),
+                                // ATV primary + OMV counterpart -> prefer ATV.
+                                panel_wrapper(
+                                    panel_video("atvFirst002", "Song 2 ATV", Some("MUSIC_VIDEO_TYPE_ATV")),
+                                    vec![panel_video("omvSecond02", "Song 2 MV", Some("MUSIC_VIDEO_TYPE_OMV"))],
+                                ),
+                                // No ATV (UGC primary + OMV counterpart) -> keep primary.
+                                panel_wrapper(
+                                    panel_video("ugcFirst003", "Song 3 UGC", Some("MUSIC_VIDEO_TYPE_UGC")),
+                                    vec![panel_video("omvSecond03", "Song 3 MV", Some("MUSIC_VIDEO_TYPE_OMV"))],
+                                ),
+                                // Flat unwrapped renderer -> still parsed normally.
+                                panel_video("flatVid0004", "Flat Track", Some("MUSIC_VIDEO_TYPE_ATV")),
+                            ]
+                        },
+                        "extraShelf": {
+                            "contents": [
+                                responsive_alias_item("omvFirst001", "Song 1 MV Leak"),
+                                responsive_alias_item("omvSecond02", "Song 2 MV Leak"),
+                                responsive_alias_item("omvSecond03", "Song 3 MV Leak"),
+                                responsive_alias_item("seedATV0001", "Seed ATV Leak"),
+                                responsive_alias_item("seedATV0002", "Seed ATV Alt Leak"),
+                            ]
+                        }
+                    }
+                })
+                .to_string(),
+            ))
+        })
+        .await;
+
+    transport
+        .register_method_fn("POST", "youtubei/v1/browse", |_| {
+            Ok(HttpResponse::ok_json(
+                json!({
+                    "header": { "musicResponsiveHeaderRenderer": { "title": { "simpleText": "Panel Fallback Playlist" } } },
+                    "contents": {
+                        "playlistPanelRenderer": {
+                            "contents": [
+                                panel_wrapper(
+                                    panel_video("omvFirst001", "Song 1 MV", Some("MUSIC_VIDEO_TYPE_OMV")),
+                                    vec![panel_video("atvSecond01", "Song 1 ATV", Some("MUSIC_VIDEO_TYPE_ATV"))],
+                                ),
+                                panel_video("flatVid0004", "Flat Track", Some("MUSIC_VIDEO_TYPE_ATV")),
+                            ]
+                        }
+                    }
+                })
+                .to_string(),
+            ))
+        })
+        .await;
+
+    let provider = YtMusicProvider::with_transport(
+        YtMusicConfig {
+            binary_locator: BinaryLocator::new().with_system_fallback(false),
+            retry_policy: fast_policy(),
+            ..Default::default()
+        },
+        transport,
+    );
+
+    let (up_next, _) = provider
+        .get_up_next_continuation("seedMV00001", None, 20, CancellationToken::new())
+        .await
+        .unwrap();
+    let ids: Vec<&str> = up_next
+        .iter()
+        .map(|t| t.external_track_id.as_str())
+        .collect();
+    assert_eq!(
+        ids,
+        vec!["atvSecond01", "atvFirst002", "ugcFirst003", "flatVid0004"]
+    );
+
+    let playlist = provider.get_playlist("PL_PANEL_WRAP").await.unwrap();
+    let pl_ids: Vec<&str> = playlist
+        .tracks
+        .iter()
+        .map(|t| t.external_track_id.as_str())
+        .collect();
+    assert_eq!(pl_ids, vec!["atvSecond01", "flatVid0004"]);
+}

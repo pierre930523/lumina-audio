@@ -3,10 +3,19 @@ part of 'now_playing_overlay.dart';
 extension _NowPlayingTopBar on NowPlayingOverlayState {
   Widget _buildTopBar(NowPlayingViewMode mode, TrackInfo? track) {
     final isPodcast = PodcastPlaybackTracker.isPodcastTrack(track);
+    final macTrafficInset = PlatformEnv.showMacOsTrafficLightsInset &&
+        !(widget.windowController ?? DesktopWindowController.instance)
+            .isFullScreenNotifier
+            .value;
     return WindowDragBar(
       controller: widget.windowController,
       height: 48.0,
-      padding: const EdgeInsets.symmetric(horizontal: LuminaTokens.spaceMd),
+      padding: EdgeInsets.fromLTRB(
+        macTrafficInset ? 78.0 : LuminaTokens.spaceMd,
+        0,
+        LuminaTokens.spaceMd,
+        0,
+      ),
       child: Row(
         children: [
           FrostedGlassIconButton(

@@ -1,13 +1,9 @@
 part of '../streaming_manager.dart';
 
 File? _defaultRecommendationsCacheFileImpl() {
-  if (!Platform.isWindows) return null;
+  if (!PlatformEnv.isDesktop) return null;
   if (Platform.environment.containsKey('FLUTTER_TEST')) return null;
-  final localAppData = Platform.environment['LOCALAPPDATA'];
-  if (localAppData == null || localAppData.trim().isEmpty) return null;
-  return File(
-    '$localAppData${Platform.pathSeparator}LuminaAudio${Platform.pathSeparator}streaming_recommendations_cache.json',
-  );
+  return PlatformEnv.appDataFile('streaming_recommendations_cache.json');
 }
 
 extension _StreamingManagerInitExt on StreamingManager {

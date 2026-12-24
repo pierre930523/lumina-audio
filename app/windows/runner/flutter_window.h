@@ -78,8 +78,8 @@ class FlutterWindow : public Win32Window {
   bool tray_menu_open_ = false;
   NOTIFYICONDATAW tray_nid_{};
   HICON tray_icon_ = nullptr;
-  std::wstring tray_tooltip_ = L"Lumina Audio";
-  std::wstring now_playing_label_ = L"Lumina Audio \u2014 \u5F85\u6A5F\u4E2D";
+  std::wstring tray_tooltip_ = L"Ovelo";
+  std::wstring now_playing_label_ = L"Ovelo \u2014 \u5F85\u6A5F\u4E2D";
   bool tray_is_playing_ = false;
 
   // Embedded WebView2 OAuth/cookie capture window.

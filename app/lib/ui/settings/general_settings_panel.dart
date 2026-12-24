@@ -333,7 +333,7 @@ class _GeneralSettingsPanelState extends State<GeneralSettingsPanel> {
                     SettingsSwitchRow(
                       key: const Key('switch_general_restore_output'),
                       title: '啟動時恢復輸出裝置',
-                      subtitle: '開啟 Lumina Audio 時自動連接上次選擇之 ASIO / WASAPI DAC 裝置。',
+                      subtitle: '開啟 Ovelo 時自動連接上次選擇之 ASIO / WASAPI DAC 裝置。',
                       value: scaleController.restoreOutputOnStartup,
                       onChanged: scaleController.setRestoreOutputOnStartup,
                     ),

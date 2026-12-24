@@ -317,6 +317,7 @@ extension _YtmInnerTubeClient on YouTubeMusicProvider {
     String videoId, {
     String? continuation,
     bool forceRefresh = false,
+    bool isAudioOnly = true,
     CancellationToken? cancel,
   }) async {
     final trimmedCont = continuation?.trim();
@@ -346,7 +347,7 @@ extension _YtmInnerTubeClient on YouTubeMusicProvider {
         'context': _buildWebRemixContext(),
         'videoId': videoId,
         'playlistId': 'RDAMVM$videoId',
-        'isAudioOnly': true,
+        'isAudioOnly': isAudioOnly,
         if (hasCont) 'continuation': trimmedCont,
       },
       cancel: cancel,

@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../models/home_layout_preset.dart';
 import 'audio_service.dart';
+import 'platform/platform_env.dart';
 
 class UiScaleController extends ChangeNotifier {
   static const double minScale = 0.75;
@@ -77,15 +78,10 @@ class UiScaleController extends ChangeNotifier {
   File? _prefsFile() {
     if (prefsFileOverride != null) return prefsFileOverride;
     if (Platform.environment.containsKey('FLUTTER_TEST')) return null;
-    final localAppData = Platform.environment['LOCALAPPDATA'];
-    if (localAppData != null && localAppData.isNotEmpty) {
-      return File(
-        '$localAppData${Platform.pathSeparator}LuminaAudio${Platform.pathSeparator}ui_prefs.json',
-      );
-    }
-    return File(
-      '${Directory.systemTemp.path}${Platform.pathSeparator}lumina_ui_prefs.json',
-    );
+    return PlatformEnv.appDataFile('ui_prefs.json') ??
+        File(
+          '${Directory.systemTemp.path}${Platform.pathSeparator}lumina_ui_prefs.json',
+        );
   }
 
   static ThemeMode _parseThemeMode(dynamic raw, ThemeMode fallback) {

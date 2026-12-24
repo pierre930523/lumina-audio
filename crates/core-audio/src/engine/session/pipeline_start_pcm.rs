@@ -227,7 +227,18 @@ pub(super) fn start_pcm_pipeline(
         if unified_src.dsd_rate.is_some() {
             Some("DSD-to-PCM 轉換輸出".to_string())
         } else if mode_b == OutputMode::WasapiShared {
-            Some("Windows Shared Mode (經過系統混音器)".to_string())
+            #[cfg(target_os = "macos")]
+            {
+                Some("macOS CoreAudio Shared Mode (經過系統混音器)".to_string())
+            }
+            #[cfg(target_os = "windows")]
+            {
+                Some("Windows Shared Mode (經過系統混音器)".to_string())
+            }
+            #[cfg(not(any(target_os = "windows", target_os = "macos")))]
+            {
+                Some("OS Shared Mode (經過系統混音器)".to_string())
+            }
         } else {
             None
         }

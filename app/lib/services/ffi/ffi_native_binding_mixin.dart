@@ -93,15 +93,10 @@ mixin _FfiNativeBindingMixin on _FfiAudioServiceBase {
       final libName = Platform.isWindows
           ? 'core_ffi.dll'
           : (Platform.isMacOS ? 'libcore_ffi.dylib' : 'libcore_ffi.so');
-      final exeDir = File(Platform.resolvedExecutable).parent.path;
-      final candidates = [
-        '$exeDir${Platform.pathSeparator}$libName',
-        libName,
-        '../target/debug/$libName',
-        '../target/release/$libName',
-        'target/debug/$libName',
-        'target/release/$libName',
-      ];
+      final candidates = resolveFfiLibraryCandidates(
+        libName: libName,
+        resolvedExecutable: Platform.resolvedExecutable,
+      );
       for (final path in candidates) {
         if (File(path).existsSync()) {
           final resolvedPath = File(path).absolute.path;
@@ -109,6 +104,12 @@ mixin _FfiNativeBindingMixin on _FfiAudioServiceBase {
           _dylibPath = resolvedPath;
           break;
         }
+      }
+      if (_dylib == null) {
+        try {
+          _dylib = ffi.DynamicLibrary.open(libName);
+          _dylibPath = libName;
+        } catch (_) {}
       }
       final dylib = _dylib;
       if (dylib == null) {

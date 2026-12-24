@@ -8,6 +8,7 @@ use super::innertube_models::{
     extract_text, extract_thumbnail, extract_video_id_from_item, find_first_object_by_key,
     fixed_col_text, flex_col_runs, flex_col_text, normalize_playlist_browse_id, parse_duration_ms,
 };
+use super::innertube_panel::{panel_item_to_track, select_panel_video_renderers};
 use crate::error::ProviderError;
 use crate::media_provider::MediaPlaylist;
 
@@ -53,100 +54,6 @@ pub(super) fn build_track_source(
         track = track.with_cover_url(cover);
     }
     Ok(track)
-}
-
-fn parse_panel_byline(item: &Map<String, Value>) -> (Option<String>, Option<String>) {
-    let byline = item
-        .get("longBylineText")
-        .filter(|v| extract_text(Some(v)).is_some())
-        .or_else(|| item.get("shortBylineText"));
-    let Some(byline_val) = byline else {
-        return (None, None);
-    };
-
-    let mut artist: Option<String> = None;
-    let mut album: Option<String> = None;
-    if let Some(runs) = byline_val.get("runs").and_then(Value::as_array) {
-        let mut fallback_parts = Vec::new();
-        for run in runs {
-            let text = run
-                .get("text")
-                .and_then(Value::as_str)
-                .map(str::trim)
-                .unwrap_or("");
-            if text.is_empty() || text == "•" || text == "·" {
-                continue;
-            }
-            let page_type = run.get("navigationEndpoint").and_then(extract_page_type);
-            if page_type == Some("MUSIC_PAGE_TYPE_ARTIST")
-                || page_type == Some("MUSIC_PAGE_TYPE_USER_CHANNEL")
-            {
-                artist.get_or_insert_with(|| text.to_string());
-            } else if page_type == Some("MUSIC_PAGE_TYPE_ALBUM") {
-                album.get_or_insert_with(|| text.to_string());
-            } else {
-                fallback_parts.push(text.to_string());
-            }
-        }
-        if artist.is_none() {
-            artist = fallback_parts.first().cloned();
-        }
-        if album.is_none()
-            && fallback_parts.len() >= 2
-            && parse_duration_ms(&fallback_parts[1]).is_none()
-        {
-            album = Some(fallback_parts[1].clone());
-        }
-        return (artist, album);
-    }
-
-    if let Some(raw) = extract_text(Some(byline_val)) {
-        let mut parts = raw
-            .split(['•', '·'])
-            .map(str::trim)
-            .filter(|s| !s.is_empty());
-        artist = parts.next().map(ToOwned::to_owned);
-        album = parts
-            .next()
-            .filter(|s| parse_duration_ms(s).is_none())
-            .map(ToOwned::to_owned);
-    }
-    (artist, album)
-}
-
-fn panel_item_to_track(
-    item: &Map<String, Value>,
-    fallback_version_id: &str,
-    track_number: u16,
-    format: &AudioFormat,
-) -> Result<Option<TrackSource>, ProviderError> {
-    let Some(vid) = item
-        .get("videoId")
-        .and_then(Value::as_str)
-        .and_then(clean_video_id)
-    else {
-        return Ok(None);
-    };
-    let title = extract_text(item.get("title")).unwrap_or_else(|| vid.clone());
-    let (artist, album) = parse_panel_byline(item);
-    let duration_ms = extract_text(item.get("lengthText"))
-        .as_deref()
-        .and_then(parse_duration_ms)
-        .unwrap_or(1);
-    let cover = extract_thumbnail(item.get("thumbnail"))
-        .or_else(|| extract_thumbnail(item.get("thumbnailRenderer")));
-    let version_id = album.as_deref().unwrap_or(fallback_version_id);
-
-    Ok(Some(build_track_source(
-        version_id,
-        &vid,
-        &title,
-        track_number,
-        duration_ms,
-        artist,
-        cover,
-        format.clone(),
-    )?))
 }
 
 pub(super) fn list_item_to_track(
@@ -357,12 +264,10 @@ pub(super) fn parse_playlist_from_browse(
         }
     }
     if tracks.is_empty() {
-        for item in collect_objects_by_key(root, "playlistPanelVideoRenderer") {
+        for item in select_panel_video_renderers(root, None, &mut seen) {
             let idx = (tracks.len() + 1) as u16;
             if let Some(track) = panel_item_to_track(item, &version_id, idx, &format)? {
-                if seen.insert(track.external_track_id.clone()) {
-                    tracks.push(track);
-                }
+                tracks.push(track);
             }
         }
     }
@@ -388,19 +293,17 @@ pub(super) fn parse_up_next(
     let format = opus_default_format()?;
     let mut tracks = Vec::new();
     let mut seen = HashSet::new();
+    if let Some(seed_id) = seed.as_deref() {
+        seen.insert(seed_id.to_string());
+    }
 
-    for item in collect_objects_by_key(root, "playlistPanelVideoRenderer") {
+    for item in select_panel_video_renderers(root, seed.as_deref(), &mut seen) {
         if tracks.len() >= clamped {
             break;
         }
         let idx = (tracks.len() + 1) as u16;
         if let Some(track) = panel_item_to_track(item, "ytmusic-up-next", idx, &format)? {
-            if seed.as_deref() == Some(track.external_track_id.as_str()) {
-                continue;
-            }
-            if seen.insert(track.external_track_id.clone()) {
-                tracks.push(track);
-            }
+            tracks.push(track);
         }
     }
 
