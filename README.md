@@ -9,7 +9,7 @@
 
 <p align="center">
   <a href="https://github.com/pierre930523/lumina-audio/releases/latest">
-    <img src="https://img.shields.io/badge/release-v0.2.7-38BDF8.svg?style=for-the-badge&logo=github" alt="Latest Release" />
+    <img src="https://img.shields.io/badge/release-v0.2.8-38BDF8.svg?style=for-the-badge&logo=github" alt="Latest Release" />
   </a>
   <img src="https://img.shields.io/badge/platform-Windows%2010%2F11%20x64%20%7C%20macOS%2012%2B-0078D6.svg?style=for-the-badge" alt="Platform" />
   <img src="https://img.shields.io/badge/audio-WASAPI%20Exclusive%20%7C%20ASIO%20%7C%20CoreAudio%20%7C%20DSD-10B981.svg?style=for-the-badge" alt="Audio Engine" />
