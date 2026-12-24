@@ -19,7 +19,7 @@
 </p>
 
 <p align="center">
-  <img src="docs/assets/hero-banner.svg" alt="Ovelo Desktop Showcase" width="100%" />
+  <img src="docs/assets/screenshot-home.png" alt="Ovelo Desktop Home — Liquid Glass UI" width="100%" />
 </p>
 
 <p align="center">
@@ -53,9 +53,9 @@
 
 ## 🖼️ 視覺與架構導覽 (Visual & Architecture Tour)
 
-### 1. 沉浸式 Liquid Glass 播放介面與 300ms 零掉幀過場
+### 1. 沉浸式 Liquid Glass 播放介面與景深同步歌詞
 <p align="center">
-  <img src="docs/assets/ui-now-playing-preview.svg" alt="Now Playing & Synced LRC Lyrics Stage" width="100%" />
+  <img src="docs/assets/screenshot-now-playing-lyrics.png" alt="Ovelo Now Playing with Synced Lyrics" width="100%" />
 </p>
 
 - **全視窗共享動態背景與 GLSL Shader**：透過 `AmbientDynamicBackground` 與自訂 Fragment Shaders（`liquid_glass.frag`、`mesh_fluid_bg.frag`）即時抽取封面主色調渲染流體漸層與條件式毛玻璃控制列。
@@ -65,9 +65,16 @@
 ---
 
 ### 2. Bit-Perfect 硬體直出與 64-bit 浮點 DSP 訊號鏈
-<p align="center">
-  <img src="docs/assets/signal-path-dsp-preview.svg" alt="Bit-Perfect Signal Path & 64-bit Float DSP" width="100%" />
-</p>
+<table>
+  <tr>
+    <td width="50%">
+      <img src="docs/assets/screenshot-signal-path.png" alt="Ovelo Signal Path Modal" width="100%" />
+    </td>
+    <td width="50%">
+      <img src="docs/assets/screenshot-dsp.png" alt="Ovelo 64-bit Float DSP & 10-Band PEQ" width="100%" />
+    </td>
+  </tr>
+</table>
 
 - **透明 Signal Path 面板**：即時檢視「音源格式 → 解碼器 → 64-bit DSP 狀態 → 輸出驅動與硬體取樣率」完整路徑與音質等級徽章。
 - **硬體取樣率自動協商**：自動偵測 USB DAC 真實支援取樣率（`44.1kHz ~ 768kHz`）、位元深度（`16/24/32-bit`）與 `DSD64 ~ DSD512`（Native / DoP）。
@@ -75,9 +82,9 @@
 
 ---
 
-### 3. 五大串流平台、智慧接播與來源匯入層
+### 3. 整合曲庫抽屜、五大串流平台與智慧探索
 <p align="center">
-  <img src="docs/assets/streaming-recommendations-preview.svg" alt="5-Platform Streaming & Smart Recommendations" width="100%" />
+  <img src="docs/assets/screenshot-more-menu.png" alt="Ovelo Library Drawer, Media & Streaming Services" width="100%" />
 </p>
 
 - **多模式安全登入與加密儲存**：Windows 支援內嵌 Win32 WebView2 自動攔截憑證 + DPAPI 加密；macOS 採用系統瀏覽器 OAuth / 本機 Chromium 偵測 + Keychain（CryptoKit AES-GCM）加密；所有憑證絕不寫入明文。
@@ -155,7 +162,7 @@ lumina-audio/
 │   ├── macos/Runner/                # macOS 無邊框深色視窗、選單列、`lumina/window` 通道、Keychain AES-GCM 與 AppIcon
 │   ├── windows/runner/              # Windows Win32 視窗、系統匣、工作列、DPAPI 與 WebView2 授權視窗
 │   └── test/                        # 單元、Widget、跨平台適配、UI 隔離與回歸測試
-├── docs/assets/                     # Ovelo 主向量圖示 (`ovelo-icon.svg`) 與功能視覺預覽 SVG
+├── docs/assets/                     # Ovelo 主向量圖示 (`ovelo-icon.svg`) 與實機畫面截圖 (PNG)
 ├── installer/lumina_setup.nsi       # NSIS Modern UI 2 Windows 安裝包腳本
 └── scripts/
     ├── check_ffi_symbols.py         # Dart ↔ Rust `lumina_*` FFI 符號一致性檢查
