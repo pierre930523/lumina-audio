@@ -5,7 +5,7 @@ SetCompressor /SOLID lzma
 !define APP_NAME "Ovelo"
 !define APP_VERSION "0.2.7"
 !define APP_PUBLISHER "Ovelo Team"
-!define APP_URL "https://github.com/pierre930523/lumina-audio"
+!define APP_URL "https://github.com/pierre930523/ovelo"
 !define APP_EXE "lumina_app.exe"
 !define UNINSTALL_REG_KEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\LuminaAudio"
 

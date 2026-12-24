@@ -8,7 +8,7 @@
 *Cross-Platform Audiophile Lossless Music Player for Windows & macOS — Powered by Rust 2024 & Flutter Desktop*
 
 <p align="center">
-  <a href="https://github.com/pierre930523/lumina-audio/releases/latest">
+  <a href="https://github.com/pierre930523/ovelo/releases/latest">
     <img src="https://img.shields.io/badge/release-v0.2.8-38BDF8.svg?style=for-the-badge&logo=github" alt="Latest Release" />
   </a>
   <img src="https://img.shields.io/badge/platform-Windows%2010%2F11%20x64%20%7C%20macOS%2012%2B-0078D6.svg?style=for-the-badge" alt="Platform" />
@@ -23,7 +23,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/pierre930523/lumina-audio/releases/latest"><strong>⬇️ 前往 Releases 下載</strong></a>
+  <a href="https://github.com/pierre930523/ovelo/releases/latest"><strong>⬇️ 前往 Releases 下載</strong></a>
   &nbsp;•&nbsp;
   <a href="#-核心特色與技術亮點-key-features">核心特色</a>
   &nbsp;•&nbsp;
