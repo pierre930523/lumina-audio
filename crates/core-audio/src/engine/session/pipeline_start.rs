@@ -30,9 +30,9 @@ use crate::verification::{
 use super::active::ActiveSession;
 use super::native_open::open_native_wire_session;
 use super::pipeline_start_pcm::start_pcm_pipeline;
-use super::types::{
-    NativeOutputSession, PipelineSpec, backend_to_clock_src, resolve_target_capabilities,
-};
+#[cfg(target_os = "windows")]
+use super::types::NativeOutputSession;
+use super::types::{PipelineSpec, backend_to_clock_src, resolve_target_capabilities};
 use super::virtual_out::open_virtual_wire_session;
 
 pub(crate) fn start_output_pipeline(

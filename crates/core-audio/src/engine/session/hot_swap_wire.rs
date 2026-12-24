@@ -21,9 +21,9 @@ use crate::engine::dual_deck::{
 use crate::engine::{ActiveTrackMeta, PlayerInner, VIRTUAL_DEVICE_NAME, is_any_dsp_active};
 use crate::error::CoreAudioError;
 use crate::pipeline::decode_worker::decode_wire_loop;
-use crate::pipeline::fade::{
-    AudioFadeControl, compute_startup_watermark_bytes, compute_wire_ring_bytes,
-};
+#[cfg(target_os = "windows")]
+use crate::pipeline::fade::AudioFadeControl;
+use crate::pipeline::fade::{compute_startup_watermark_bytes, compute_wire_ring_bytes};
 use crate::pipeline::ring_buffer::SpscRingBuffer;
 use crate::verification::{
     AudioVerificationEngine, VerificationConfig, WireFormatStamp, WireSampleFormat,

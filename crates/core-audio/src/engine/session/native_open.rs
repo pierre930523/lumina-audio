@@ -6,8 +6,8 @@ use std::sync::atomic::AtomicBool;
 use std::time::Duration;
 
 #[cfg(target_os = "windows")]
-use core_types::ChannelLayout;
-use core_types::{AudioDeviceCapabilities, OutputBackendKind, OutputMode, PlaybackEnginePolicy};
+use core_types::{ChannelLayout, OutputMode};
+use core_types::{AudioDeviceCapabilities, OutputBackendKind, PlaybackEnginePolicy};
 
 use crate::backend::device_manager::NegotiatedFormat;
 use crate::engine::PlayerInner;
